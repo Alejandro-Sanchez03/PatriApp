@@ -1,69 +1,69 @@
 {
-  "actualizado": "2026-12-07T20:14:35+00:00",
+  "actualizado": "2026-12-15T02:46:27+00:00",
   "fondos": {
     "IE00BYX5MX67": {
-      "vl": 16.66,
+      "vl": 16.22,
       "moneda": "EUR",
-      "fecha": "2026-12-04",
+      "fecha": "2026-12-11",
       "fuente": "Financial Times",
-      "vl_eur": 16.66
+      "vl_eur": 16.22
     },
     "LU2349459045": {
-      "vl": 7983.07,
+      "vl": 7778.25,
       "moneda": "EUR",
-      "fecha": "2026-12-04",
+      "fecha": "2026-12-11",
       "fuente": "Financial Times",
-      "vl_eur": 7983.07
+      "vl_eur": 7778.25
     },
     "IE0007471471": {
-      "vl": 88.18,
+      "vl": 88.99,
       "moneda": "EUR",
-      "fecha": "2026-12-04",
+      "fecha": "2026-12-14",
       "fuente": "Financial Times",
-      "vl_eur": 88.18
+      "vl_eur": 88.99
     },
     "IE00BYWYCC39": {
-      "vl": 19.17,
+      "vl": 18.06,
       "moneda": "EUR",
-      "fecha": "2026-12-03",
+      "fecha": "2026-12-11",
       "fuente": "Financial Times",
-      "vl_eur": 19.17
+      "vl_eur": 18.06
     },
     "IE00B246KL88": {
-      "vl": 129.96,
+      "vl": 131.38,
       "moneda": "EUR",
-      "fecha": "2026-12-04",
+      "fecha": "2026-12-14",
       "fuente": "Financial Times",
-      "vl_eur": 129.96
+      "vl_eur": 131.38
     },
     "IE00BYX5N771": {
-      "vl": 10.46,
+      "vl": 10.05,
       "moneda": "EUR",
-      "fecha": "2026-12-04",
+      "fecha": "2026-12-11",
       "fuente": "Financial Times",
-      "vl_eur": 10.46
+      "vl_eur": 10.05
     },
     "IE00BYX5MD61": {
-      "vl": 11.09,
+      "vl": 10.87,
       "moneda": "EUR",
-      "fecha": "2026-12-04",
+      "fecha": "2026-12-11",
       "fuente": "Financial Times",
-      "vl_eur": 11.09
+      "vl_eur": 10.87
     },
     "IE00B1G3DH73": {
-      "vl": 49.92,
+      "vl": 47.75,
       "moneda": "EUR",
-      "fecha": "2026-12-04",
+      "fecha": "2026-12-14",
       "fuente": "Financial Times",
-      "vl_eur": 49.92
+      "vl_eur": 47.75
     },
     "IE00BDZVHT63": {
-      "vl": 8.16,
+      "vl": 7.83,
       "moneda": "USD",
-      "fecha": "2026-12-04",
+      "fecha": "2026-12-11",
       "fuente": "Financial Times",
-      "vl_eur": 7.510382,
-      "cambio_usd_eur": 0.92039
+      "vl_eur": 7.281039,
+      "cambio_usd_eur": 0.92989
     }
   },
   "errores": []
