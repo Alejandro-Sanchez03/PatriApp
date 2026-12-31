@@ -580,7 +580,7 @@ function vistaApplePay() {
 
 /* ───────────────────────── Notificaciones ───────────────────────── */
 
-const PREFS_AVISOS = {cartera: true, mensual: true, presupuesto: true, diaCobro: 0};
+const PREFS_AVISOS = {cartera: true, mensual: true, presupuesto: true, diaCobro: 0, ajuste: true};
 let estadoAvisos = null;   // null = sin comprobar; {soportado, permiso, sub, prefs}
 
 const b64aBytes = (t) => { const p = '='.repeat((4 - t.length % 4) % 4); const b = atob((t + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
@@ -688,11 +688,12 @@ function vistaNotificaciones() {
       chk('cartera', 'inversion', '#76e78e', 'Tu cartera cada lunes', 'Lo que han ganado o perdido tus fondos al actualizar los precios'),
       chk('mensual', 'reloj', '#7aa2ff', 'Resúmenes y recordatorio', 'El último día de cada mes, cómo ha ido (y el 31 de diciembre, el año); el día 1, aviso para actualizar saldos'),
       chk('presupuesto', 'tarta', '#f472b6', 'Presupuesto', 'Al llegar al 90 % de una categoría y si te pasas'),
+      chk('ajuste', 'check', '#22d3ee', 'Cuadrar la cartera', 'El día 5, si hace más de 2 meses que no la ajustas con MyInvestor'),
       h('li', null, h('div', {class: 'fila fila-chk'},
         h('span', {class: 'avatar sm', style: '--c:#fbbf24'}, icono('documento')),
         h('span', {class: 'fila-txt'}, h('span', null, 'Día de cobro'), h('span', {class: 'e'}, '«¿Has cobrado? Apunta la nómina» ese día. Vacío = sin aviso')),
         dia))),
-    h('p', {class: 'note'}, 'Las notificaciones las envía GitHub varias veces al día (por la mañana, a mediodía y por la tarde), así que pueden llegar con unas horas de diferencia.'));
+    h('p', {class: 'note'}, 'Las notificaciones las envía GitHub varias veces al día (por la mañana, a mediodía y por la tarde), así que pueden llegar con unas horas de diferencia. «Recibir una notificación real» comprueba que todo el camino funciona: te llega solo a este dispositivo en el próximo envío.'));
   if (e.sub) {
     out.push(h('section', {class: 'card'}, h('div', {class: 'btns'},
       h('button', {class: 'btn', type: 'button', onclick: async () => {
@@ -701,6 +702,15 @@ function vistaNotificaciones() {
           await reg.showNotification('PatriApp', {body: 'Así se verán tus avisos.', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'prueba'});
         } catch (e) { toast('No se pudo mostrar: revisa el permiso en Ajustes del iPhone → Notificaciones → PatriApp'); }
       }}, 'Probar en este dispositivo'),
+      h('button', {class: 'btn pri', type: 'button', onclick: async () => {
+        try {
+          const prefs = {...PREFS_AVISOS, ...estadoAvisos.prefs, pruebaPedida: new Date().toISOString()};
+          const {error} = await sb.from('push_subs').update({prefs}).eq('endpoint', estadoAvisos.sub.endpoint);
+          if (error) throw error;
+          estadoAvisos = {...estadoAvisos, prefs};
+          toast('Pedida: te llegará en el próximo envío (mañana, mediodía o tarde)');
+        } catch (err) { toast('No se pudo pedir. ¿Tienes conexión?'); }
+      }}, 'Recibir una notificación real'),
       h('button', {class: 'btn dan', type: 'button', onclick: desactivarAvisos}, 'Desactivar aquí'))));
   }
   return out;

@@ -3,7 +3,7 @@
 Modos:
   python scripts/notificar.py cartera --prev precios_anteriores.json   (tras buscar los precios del lunes)
   python scripts/notificar.py diario                                   (varias veces al día)
-  python scripts/notificar.py prueba                                   (una notificación de prueba a todos)
+  python scripts/notificar.py prueba                                   (la notificación de prueba a quien la pidió desde la app)
 
 Necesita estos secretos de GitHub (Settings → Secrets and variables → Actions):
   SUPABASE_SERVICE_KEY  clave secreta de Supabase (service_role o sb_secret_…), para leer las suscripciones
@@ -195,7 +195,7 @@ def avisos_diarios(datos, prefs, enviados, ahora):
     if prefs.get("mensual", True) and ultimo_dia and ahora.hour >= 17:
         ing, gas, dev = resumen_mes(datos, mes)
         top = top_categoria(datos, mes)
-        cuerpo = f"Has gastado {eur(gas)}" + (f" (lo que más, {top[0]}: {eur(top[1])})" if top else "") + ". " + texto_ahorro(ing, gas, dev)
+        cuerpo = f"Has gastado {eur(gas)}" + (f" (lo que más, {top[0]}: {eur(top[1])})" if top else "") + "." + (" " + texto_ahorro(ing, gas, dev) if ing > 0 else "")
         out.append((f"cierre:{mes}", {"titulo": f"📊 Así ha ido {MESES[hoy.month - 1]}", "cuerpo": cuerpo, "url": "./#resumen", "etiqueta": "cierre"}))
         # 31 de diciembre: resumen del año
         if hoy.month == 12:
@@ -233,6 +233,17 @@ def avisos_diarios(datos, prefs, enviados, ahora):
             cuerpo = (f"Te has pasado: llevas {eur(g)} de {eur(prev)} este mes." if nivel == 100
                       else f"Llevas {eur(g)} de {eur(prev)} ({round(g / prev * 100)} %) este mes.")
             out.append((f"pres:{mes}:{cat}:{nivel}", {"titulo": f"⚠️ {cat}", "cuerpo": cuerpo, "url": "./#gastos", "etiqueta": f"pres-{cat}"}))
+    # Ajustar la cartera con MyInvestor: el día 5, si hace más de 2 meses del último ajuste
+    if prefs.get("ajuste", True) and hoy.day == 5 and datos.get("cartera"):
+        ultimo = str((datos.get("config") or {}).get("carteraAjustada") or "")[:10]
+        try:
+            dias = (hoy - dt.date.fromisoformat(ultimo)).days if ultimo else 999
+        except ValueError:
+            dias = 999
+        if dias >= 60:
+            out.append((f"ajuste:{mes}", {"titulo": "📈 Cuadra tu cartera con MyInvestor",
+                "cuerpo": "Hace tiempo que no la ajustas. Copia las participaciones e invertido de cada fondo en Inversión → Ajustar → «Por fondo» (2 minutos).",
+                "url": "./#ajustar-cartera", "etiqueta": "ajuste"}))
     return [(k, a) for k, a in out if k not in enviados]
 
 
@@ -272,14 +283,24 @@ def main():
         prefs = s.get("prefs") or {}
         enviados = dict(s.get("enviados") or {})
         d = datos.get(s["user_id"], {})
+        # Prueba pedida desde la app («Recibir una notificación de prueba»): solo a ese dispositivo
+        pedida = str(prefs.get("pruebaPedida") or "")
+        prueba = []
+        if pedida and pedida > str(enviados.get("prueba", "")):
+            try:
+                reciente = ahora - dt.datetime.fromisoformat(pedida.replace("Z", "+00:00")) < dt.timedelta(days=1)
+            except ValueError:
+                reciente = False
+            if reciente:
+                prueba = [("prueba", {"titulo": "🔔 PatriApp", "cuerpo": "¡Las notificaciones funcionan! Así te llegarán los avisos.", "url": "./#panel", "etiqueta": "prueba"})]
         if args.modo == "prueba":
-            pendientes = [(None, {"titulo": "🔔 PatriApp", "cuerpo": "Las notificaciones funcionan. ¡Listo!", "url": "./#panel", "etiqueta": "prueba"})]
+            pendientes = prueba
         elif args.modo == "cartera":
             aviso = avisos_cartera(d, precios_prev, precios_nuevo) if prefs.get("cartera", True) else None
             clave = "cartera:" + ahora.strftime("%Y-%m-%d")
             pendientes = [(clave, aviso)] if aviso and clave not in enviados else []
         else:
-            pendientes = avisos_diarios(d, prefs, enviados, ahora)
+            pendientes = prueba + avisos_diarios(d, prefs, enviados, ahora)
         vivo = True
         for clave, aviso in pendientes:
             vivo = enviar(s, aviso, clave_vapid)
@@ -289,9 +310,11 @@ def main():
                 break
             print(f"  → {s['id']}: {aviso['titulo']} — {aviso['cuerpo']}")
             enviados_total += 1
-            if clave:
+            if clave == "prueba":
+                enviados[clave] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+            elif clave:
                 enviados[clave] = ahora.isoformat(timespec="minutes")
-        if vivo and pendientes and args.modo != "prueba":
+        if vivo and pendientes:
             # Se guardan solo las 80 claves más recientes
             recientes = dict(sorted(enviados.items(), key=lambda x: x[1])[-80:])
             sb.guardar_enviados(s["id"], recientes)

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       modo:
-        description: "diario (avisos del día) o prueba (una notificación a todos los dispositivos)"
+        description: "diario (avisos del día) o prueba (solo a los dispositivos que la han pedido desde la app)"
         required: true
         default: prueba
         type: choice
