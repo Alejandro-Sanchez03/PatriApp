@@ -472,8 +472,9 @@ function vistaPanel() {
   const num = h('span', {class: 'heroe-num', id: 'heroe-num'}, eur2.format(res.patrimonio));
   const sub = h('span', {class: 'heroe-sub'});
   const pintarSub = (p) => {
-    if (p) { sub.replaceChildren(fechaLarga(p.fecha)); num.textContent = eur2.format(p.valor); return; }
+    if (p) { sub.replaceChildren(fechaLarga(p.fecha)); num.textContent = eur2.format(p.valor); decorarCifra(num); return; }
     num.textContent = eur2.format(res.patrimonio);
+    decorarCifra(num);
     sub.replaceChildren(
       h('span', {class: 'pill ' + (dif >= 0 ? 'pill-ok' : 'pill-bad')}, (dif >= 0 ? '▲ ' : '▼ ') + eur2.format(Math.abs(dif)) + ' · ' + pct1.format(Math.abs(pct))),
       ' ' + (periodoGrafico === 'todo' ? (serie.length > 1 ? 'desde el ' + fechaCorta(serie[0].fecha) : 'primer registro') : 'en ' + {'1m': '1 mes', '3m': '3 meses', '1a': '1 año'}[periodoGrafico]));
@@ -1365,6 +1366,8 @@ function render() {
     if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   vista.replaceChildren(...fn().flat(Infinity).filter(Boolean));
+  decorarCifras(vista);
+  document.body.classList.toggle('con-scroll', window.scrollY > 8);
   if (ultimaVista !== nombre) {
     window.scrollTo(0, 0);
     vista.classList.remove('entra'); void vista.offsetWidth; vista.classList.add('entra');

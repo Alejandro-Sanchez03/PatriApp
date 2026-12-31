@@ -1,0 +1,203 @@
+/* PatriApp — acabado premium.
+   Capa sobre styles.css: si se quita esta hoja, la app vuelve al diseño anterior. */
+
+/* ── Paleta refinada (oscuro) ── */
+:root {
+  --bg: #040806;
+  --bg-2: #08130e;
+  --panel: #0b1712;
+  --panel-2: #10211a;
+  --line: rgba(255, 255, 255, .06);
+  --line-2: rgba(255, 255, 255, .10);
+  --fg: #f1f6f3;
+  --muted: #8ea398;
+  --accent: #7cf0a0;
+  --accent-2: #2fd37a;
+  --oro: #e8c983;
+  --brillo: inset 0 1px 0 rgba(255, 255, 255, .06);
+  --sombra: 0 18px 40px -18px rgba(0, 0, 0, .7), 0 2px 6px rgba(0, 0, 0, .25);
+  --sombra-suave: 0 10px 30px -14px rgba(0, 0, 0, .65);
+  --vidrio: rgba(10, 22, 17, .62);
+  --tarjeta: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012));
+  --radius: 22px;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+/* ── Paleta refinada (claro) ── */
+:root[data-theme="claro"] {
+  --bg: #f4f6f3;
+  --bg-2: #eaf1ec;
+  --panel: #ffffff;
+  --panel-2: #f5f8f6;
+  --line: rgba(10, 40, 25, .07);
+  --line-2: rgba(10, 40, 25, .12);
+  --fg: #0a1913;
+  --muted: #5f7269;
+  --accent: #0e9f5a;
+  --accent-2: #0a8249;
+  --oro: #a07a2c;
+  --brillo: inset 0 1px 0 rgba(255, 255, 255, .9);
+  --sombra: 0 18px 40px -22px rgba(10, 50, 30, .35), 0 2px 6px rgba(10, 50, 30, .06);
+  --sombra-suave: 0 10px 26px -16px rgba(10, 50, 30, .3);
+  --vidrio: rgba(255, 255, 255, .72);
+  --tarjeta: linear-gradient(180deg, #ffffff, #fbfdfc);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --bg: #f4f6f3; --bg-2: #eaf1ec; --panel: #ffffff; --panel-2: #f5f8f6; --line: rgba(10, 40, 25, .07); --line-2: rgba(10, 40, 25, .12);
+    --fg: #0a1913; --muted: #5f7269; --accent: #0e9f5a; --accent-2: #0a8249; --oro: #a07a2c;
+    --brillo: inset 0 1px 0 rgba(255, 255, 255, .9); --sombra: 0 18px 40px -22px rgba(10, 50, 30, .35), 0 2px 6px rgba(10, 50, 30, .06);
+    --sombra-suave: 0 10px 26px -16px rgba(10, 50, 30, .3); --vidrio: rgba(255, 255, 255, .72); --tarjeta: linear-gradient(180deg, #ffffff, #fbfdfc);
+  }
+}
+
+body {
+  background:
+    radial-gradient(90% 45% at 85% -5%, color-mix(in srgb, var(--accent) 9%, transparent), transparent 70%),
+    radial-gradient(70% 40% at 0% 0%, color-mix(in srgb, #22d3ee 6%, transparent), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
+  letter-spacing: -.005em;
+  padding-bottom: calc(118px + env(safe-area-inset-bottom));
+}
+
+/* ── Cabecera: transparente arriba, cristal al hacer scroll ── */
+.topbar {
+  background: transparent;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  border-bottom: 1px solid transparent;
+  transition: background .25s, border-color .25s, padding .25s;
+  padding-top: calc(16px + env(safe-area-inset-top));
+}
+body.con-scroll .topbar {
+  background: var(--vidrio);
+  -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px);
+  border-bottom-color: var(--line);
+}
+.topbar h1 { font-size: 2rem; font-weight: 750; letter-spacing: -.035em; }
+.avatar-usuario {
+  width: 38px; height: 38px;
+  background: radial-gradient(circle at 30% 25%, #b9ffd0, var(--accent) 45%, var(--accent-2));
+  box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+.estado.ok::before { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* ── Tarjetas con profundidad ── */
+.card, .kpi, .grupo, .aviso-fila, .acceso-btn {
+  background: var(--tarjeta), var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--brillo), var(--sombra-suave);
+}
+.card { border-radius: var(--radius); padding: 20px; }
+.card h2 { font-size: 1.02rem; font-weight: 650; letter-spacing: -.015em; }
+.card-enlace, .kpi, .acceso-btn, .aviso-fila, .fila { transition: transform .18s cubic-bezier(.2, .9, .3, 1.2), opacity .18s; }
+.card-enlace:active, .kpi:active, .acceso-btn:active, .aviso-fila:active { transform: scale(.975); }
+
+/* ── Cifra principal: degradado y brillo ── */
+.heroe {
+  position: relative; isolation: isolate;
+  border-radius: 28px; padding: 24px 22px 18px;
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 55%),
+    radial-gradient(90% 80% at 0% 100%, color-mix(in srgb, #22d3ee 12%, transparent), transparent 60%),
+    linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--line-2);
+  box-shadow: var(--brillo), var(--sombra);
+}
+.heroe::after {
+  /* textura muy suave, como papel satinado */
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1; opacity: .35; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");
+}
+.heroe-lbl { text-transform: uppercase; letter-spacing: .09em; font-size: .7rem; font-weight: 650; }
+.heroe-num { font-weight: 720; letter-spacing: -.045em; font-feature-settings: "tnum", "ss01"; }
+:root:not([data-theme="claro"]) .heroe-num {
+  background: linear-gradient(180deg, #ffffff 30%, #cfe9da); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme]) .heroe-num { background: none; color: var(--fg); } }
+.heroe-num.bad { background: none !important; color: var(--bad) !important; }
+/* Céntimos más pequeños, como en la banca privada */
+.dec { font-size: .52em; font-weight: 600; letter-spacing: -.01em; opacity: .62; margin-left: .04em; vertical-align: .05em; }
+.num-m .dec { font-size: .62em; }
+.pill { padding: 4px 10px; font-size: .78rem; letter-spacing: -.005em; box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); }
+
+/* Gráfico */
+.area-linea { filter: drop-shadow(0 4px 10px color-mix(in srgb, var(--accent) 45%, transparent)); }
+.chips { background: color-mix(in srgb, var(--fg) 4%, transparent); border-radius: 999px; padding: 4px; width: max-content; margin: 8px auto 0; }
+.chip { padding: 6px 15px; }
+.chip.activo { background: var(--panel-2); box-shadow: var(--brillo), 0 2px 8px rgba(0, 0, 0, .25); }
+
+/* ── Indicadores ── */
+.kpi { border-radius: 20px; padding: 14px 13px; }
+.kpi-lbl { font-size: .74rem; letter-spacing: .01em; }
+.kpi-num { font-size: 1.12rem; font-weight: 720; letter-spacing: -.025em; font-feature-settings: "tnum"; }
+
+/* ── Iconos con relieve ── */
+.avatar {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 30%, transparent), color-mix(in srgb, var(--c) 10%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 28%, transparent), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.avatar .ico-svg { stroke-width: 1.9; }
+
+/* ── Listas: separadores finos que empiezan tras el icono ── */
+.lista > li + li { border-top: 0; position: relative; }
+.lista > li + li::before { content: ""; position: absolute; top: 0; right: 0; left: 52px; height: 1px; background: var(--line); }
+.lista.fondos > li + li::before, .grupo > li + li::before { left: 0; }
+.grupo > li + li { border-top: 0; position: relative; }
+.grupo > li + li::before { content: ""; position: absolute; top: 0; right: 0; left: 46px; height: 1px; background: var(--line); }
+.fila { padding: 12px 0; }
+.fila-txt > span:first-child { font-weight: 560; letter-spacing: -.01em; }
+.fila-imp { font-weight: 650; letter-spacing: -.015em; font-feature-settings: "tnum"; }
+button.fila:active, a.fila:active { opacity: 1; transform: scale(.985); }
+
+/* ── Botones ── */
+.btn { border-radius: 16px; font-weight: 650; letter-spacing: -.01em; box-shadow: var(--brillo); }
+.btn.pri {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, #fff), var(--accent-2));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 10px 24px -10px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.btn.pri:active { transform: scale(.97); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 4px 12px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
+.btn-txt { letter-spacing: -.01em; }
+
+/* ── Barra de abajo: cápsula flotante de cristal ── */
+.tabs {
+  left: 14px; right: 14px; bottom: calc(10px + env(safe-area-inset-bottom));
+  max-width: 520px; margin: 0 auto;
+  border-radius: 30px; padding: 7px 6px;
+  border: 1px solid var(--line-2);
+  background: var(--vidrio);
+  -webkit-backdrop-filter: saturate(180%) blur(26px); backdrop-filter: saturate(180%) blur(26px);
+  box-shadow: var(--brillo), 0 20px 40px -16px rgba(0, 0, 0, .65), 0 2px 10px rgba(0, 0, 0, .2);
+}
+.tabs a { padding: 3px 2px; font-size: .64rem; letter-spacing: .01em; }
+.tabs .ico { width: 48px; height: 30px; border-radius: 16px; }
+.tabs a[aria-current="page"] .ico {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.fab {
+  bottom: calc(92px + env(safe-area-inset-bottom)); right: 20px; width: 60px; height: 60px;
+  background: radial-gradient(circle at 30% 25%, #c8ffd9, var(--accent) 42%, var(--accent-2));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 14px 30px -10px color-mix(in srgb, var(--accent) 85%, transparent);
+}
+
+/* ── Hojas inferiores ── */
+dialog { border-radius: 30px 30px 0 0; background: var(--tarjeta), var(--panel); box-shadow: var(--brillo), 0 -20px 50px rgba(0, 0, 0, .5); }
+@media (min-width: 700px) { dialog { border-radius: 30px; } }
+input[type=text], input[type=number], input[type=date], input[type=month], input[type=email], input[type=password], input[type=search], select {
+  border-radius: 14px; background: color-mix(in srgb, var(--fg) 4%, var(--panel)); border-color: var(--line-2);
+}
+
+/* ── Detalles ── */
+.seccion { font-size: 1.35rem; letter-spacing: -.03em; }
+.grupo-tit { letter-spacing: .1em; font-size: .7rem; }
+.segmentos { border-radius: 14px; background: color-mix(in srgb, var(--fg) 5%, transparent); }
+.seg.activo { background: var(--panel-2); box-shadow: var(--brillo), 0 2px 10px rgba(0, 0, 0, .3); border-radius: 11px; }
+.track { background: color-mix(in srgb, var(--fg) 7%, transparent); }
+.toast { border-radius: 18px; background: var(--vidrio); -webkit-backdrop-filter: saturate(180%) blur(22px); backdrop-filter: saturate(180%) blur(22px); box-shadow: var(--brillo), var(--sombra); }
+.card.anual { background: radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--oro) 22%, transparent), transparent 60%), var(--tarjeta), var(--panel); }
+.card.anual h2 { color: var(--oro); }
+.acceso-logo img { box-shadow: 0 20px 50px -14px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 0 1px var(--line-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .card-enlace:active, .kpi:active, .acceso-btn:active, .aviso-fila:active, button.fila:active, a.fila:active { transform: none; }
+}

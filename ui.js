@@ -191,7 +191,19 @@ function animarNumero(el, hasta, fmt) {
   const paso = (t) => {
     const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
     el.textContent = fmt(desde + (hasta - desde) * e);
-    if (k < 1 && el.isConnected) requestAnimationFrame(paso);
+    if (k < 1 && el.isConnected) requestAnimationFrame(paso); else decorarCifra(el);
   };
   requestAnimationFrame(paso);
 }
+
+/* Céntimos en pequeño en las cifras grandes (23.000,16 € → 23.000 + «,16 €» más pequeño). */
+function decorarCifra(el) {
+  if (!el || el.querySelector('.dec')) return;
+  const m = el.textContent.match(/^(.*?)(,\d{1,2})(\s?€)$/);
+  if (!m) return;
+  el.replaceChildren(document.createTextNode(m[1]), h('span', {class: 'dec'}, m[2] + m[3]));
+}
+function decorarCifras(raiz) { (raiz || document).querySelectorAll('.heroe-num, .num-m').forEach(decorarCifra); }
+
+/* La cabecera se vuelve de cristal al hacer scroll. */
+window.addEventListener('scroll', () => document.body.classList.toggle('con-scroll', window.scrollY > 8), {passive: true});
