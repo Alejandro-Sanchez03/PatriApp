@@ -351,13 +351,30 @@ function sincronizarSaldoCartera() {
   if (c && state.cartera.length) c.saldo = round2(sum(state.cartera, (r) => r.valor));
 }
 
-/* Reparte una aportación entre los fondos según su peso actual (como hace la cartera gestionada). */
-function repartirEnFondos(importe) {
+/* Porcentaje de cada aportación que va a cada fondo.
+   La cartera gestionada compra siempre con los mismos porcentajes, así que se aprenden de lo invertido real
+   (se guardan al «Ajustar por fondo»); si no hay, se usa lo invertido de cada fondo y, en último caso, su valor. */
+const claveFondo = (f) => String(f.isin || f.fondo).trim().toUpperCase();
+function pesosCartera() {
   const fondos = state.cartera.filter((f) => f.valor > 0 && f.participaciones > 0);
-  const total = sum(fondos, (f) => f.valor);
-  if (!total) return false;
-  for (const f of fondos) {
-    const parte = importe * f.valor / total;
+  const guardados = state.config.pesosCartera || {};
+  const usar = (fn) => { const t = sum(fondos, fn); return t > 0 ? new Map(fondos.map((f) => [f, fn(f) / t])) : null; };
+  if (fondos.length && fondos.every((f) => guardados[claveFondo(f)] > 0)) return usar((f) => guardados[claveFondo(f)]);
+  return usar((f) => Math.max(0, f.invertido || 0)) || usar((f) => f.valor);
+}
+function aprenderPesos() {
+  const fondos = state.cartera.filter((f) => f.invertido > 0);
+  const t = sum(fondos, (f) => f.invertido);
+  if (!t) return;
+  state.config.pesosCartera = Object.fromEntries(fondos.map((f) => [claveFondo(f), Math.round(f.invertido / t * 1e4) / 1e4]));
+}
+
+/* Reparte una aportación entre los fondos con los porcentajes de la cartera gestionada. */
+function repartirEnFondos(importe) {
+  const pesos = pesosCartera();
+  if (!pesos) return false;
+  for (const [f, peso] of pesos) {
+    const parte = importe * peso;
     const precio = f.valor / f.participaciones;          // € por participación
     f.participaciones = Math.round((f.participaciones + parte / precio) * 1e4) / 1e4;
     f.valor = round2(f.valor + parte);
@@ -365,6 +382,23 @@ function repartirEnFondos(importe) {
   }
   if (!state.config.carteraEstimadaDesde) state.config.carteraEstimadaDesde = hoy();
   return true;
+}
+
+/* MyInvestor invierte el efectivo en pocos días: si lleva más de 5 días «por invertir», se reparte entre los fondos. */
+function invertirPendiente() {
+  const porInv = state.saldos.find((r) => r.grupo === 'Inversión' && /por invertir/i.test(r.cuenta));
+  if (!porInv || !(porInv.saldo > 0)) return 0;
+  const desde = saldoPuestoEl(porInv).slice(0, 10);
+  if (!desde) return 0;
+  const dias = (new Date(hoy()) - new Date(desde)) / 864e5;
+  if (dias < 5) return 0;
+  const x = porInv.saldo;
+  if (!repartirEnFondos(x)) return 0;
+  porInv.saldo = 0;
+  porInv.actualizado = new Date().toISOString();
+  sincronizarSaldoCartera();
+  fotoSaldos(hoy());
+  return x;
 }
 
 /* Mueve el dinero de una transferencia: sale de la cuenta corriente y entra en el destino. */
@@ -425,12 +459,13 @@ function vistaAjustarCartera() {
       // El redondeo de céntimos se ajusta en el fondo más grande para que el total cuadre exacto.
       const mayor = state.cartera.reduce((m, f) => (f.valor > m.valor ? f : m), state.cartera[0]);
       if (mayor) mayor.valor = round2(mayor.valor + nuevo - sum(state.cartera, (f) => f.valor));
-      if (efectivo && porInv) porInv.saldo = coerce({t: 'money'}, efectivo.value);
+      if (efectivo && porInv) { porInv.saldo = coerce({t: 'money'}, efectivo.value); porInv.actualizado = new Date().toISOString(); }
       terminar('Cartera ajustada: ' + signed(nuevo - antes));
     });
     out.push(h('section', {class: 'card'}, form,
       h('p', {class: 'note'}, 'Lo aportado no cambia. Si en MyInvestor ves el importe invertido de cada fondo, usa «Por fondo».')));
   } else {
+    const efectivoF = porInv ? h('label', {class: 'f'}, 'Efectivo por invertir (€)', h('input', {type: 'number', step: '0.01', inputmode: 'decimal', value: String(porInv.saldo), name: 'efectivo'})) : null;
     const filas = fondos.map((f) => ({f,
       part: h('input', {type: 'number', step: 'any', inputmode: 'decimal', value: String(f.participaciones), 'aria-label': 'Participaciones de ' + f.fondo}),
       inv: h('input', {type: 'number', step: '0.01', inputmode: 'decimal', value: String(f.invertido), 'aria-label': 'Invertido en ' + f.fondo})}));
@@ -439,10 +474,12 @@ function vistaAjustarCartera() {
         h('span', {class: 'multilinea'}, f.fondo),
         h('label', {class: 'f'}, 'Participaciones', part),
         h('label', {class: 'f'}, 'Invertido (€)', inv)))),
+      efectivoF,
       h('button', {class: 'btn pri ancho', type: 'submit'}, 'Guardar'));
     form.addEventListener('submit', (ev) => {
       ev.preventDefault();
       const antes = res.fondos;
+      if (efectivoF && porInv) { porInv.saldo = coerce({t: 'money'}, efectivoF.querySelector('input').value); porInv.actualizado = new Date().toISOString(); }
       for (const {f, part, inv} of filas) {
         const p = coerce({t: 'number'}, part.value);
         const precio = f.participaciones > 0 ? f.valor / f.participaciones : 0;
@@ -450,9 +487,17 @@ function vistaAjustarCartera() {
         const i = coerce({t: 'money'}, inv.value);
         if (i >= 0) f.invertido = i;
       }
+      aprenderPesos();
       terminar('Cartera ajustada: ' + signed(sum(state.cartera, (r) => r.valor) - antes));
     });
     out.push(h('section', {class: 'card'}, form));
   }
+  // Cómo se reparten las próximas aportaciones
+  const pesos = pesosCartera();
+  if (pesos) out.push(h('section', {class: 'card'},
+    h('h2', null, 'Cómo se reparte cada aportación'),
+    h('ul', {class: 'lista'}, [...pesos].sort((a, b) => b[1] - a[1]).map(([f, p]) => h('li', {class: 'fila'},
+      h('span', {class: 'fila-txt'}, h('span', {class: 'multilinea'}, f.fondo)), h('span', {class: 'fila-imp'}, pct1.format(p))))),
+    h('p', {class: 'note'}, state.config.pesosCartera ? 'Aprendido de lo que tienes invertido en cada fondo la última vez que ajustaste «Por fondo».' : 'Estimado. Ajusta «Por fondo» una vez con los datos de MyInvestor para que la app aprenda los porcentajes reales.')));
   return out;
 }

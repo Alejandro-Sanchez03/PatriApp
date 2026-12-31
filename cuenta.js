@@ -450,6 +450,8 @@ function tareasTrasCargar() {
   guardarCopiaLocal();
   publicarIsins();
   recogerPagos();
+  const invertido = invertirPendiente();
+  if (invertido) { save(); render(); toast(eur2.format(invertido) + ' por invertir ya están en tus fondos'); }
   if (state.config.preciosAuto) actualizarPrecios(false);
 }
 
