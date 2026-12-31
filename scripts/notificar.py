@@ -132,10 +132,33 @@ def gastos_por_categoria(datos, mes):
 
 
 def resumen_mes(datos, mes):
+    """Como en la app: gastos = lo que pagaste; los Bizum y devoluciones, y el dinero que te dan, cuentan como entradas."""
     ingresos = sum(num(i.get("importe")) for i in datos.get("ingresos", []) if i.get("mes") == mes)
-    gastos = sum(num(g.get("importe")) for g in datos.get("gastos", []) if mes_de(g.get("fecha")) == mes)
-    return ingresos, gastos
+    importes = [num(g.get("importe")) for g in datos.get("gastos", []) if mes_de(g.get("fecha")) == mes]
+    gastos = sum(v for v in importes if v > 0)
+    devuelto = -sum(v for v in importes if v < 0)
+    return ingresos, gastos, devuelto
 
+
+def top_categoria(datos, prefijo):
+    cats = {}
+    for g in datos.get("gastos", []):
+        if str(g.get("fecha", "")).startswith(prefijo):
+            cats[g.get("categoria")] = cats.get(g.get("categoria"), 0) + num(g.get("importe"))
+    cats = {k: v for k, v in cats.items() if v > 0 and k}
+    return max(cats.items(), key=lambda x: x[1]) if cats else None
+
+
+def total_foto(f):
+    return sum(num(f.get(k)) for k in ("corriente", "coche", "emergencia", "remunerada", "indexada", "otros", "efectivo")) - num(f.get("deudas"))
+
+
+def texto_ahorro(ing, gas, dev):
+    ahorro = ing + dev - gas
+    if ing > 0:
+        return (f"Has ahorrado {eur(ahorro)} ({pct(ahorro / ing, 0).lstrip('+')})." if ahorro >= 0
+                else f"Has gastado {eur(-ahorro)} más de lo que entró.")
+    return f"Has gastado {eur(gas)}."
 
 def avisos_cartera(datos, prev, nuevo):
     antes = despues = 0.0
@@ -167,23 +190,36 @@ def avisos_diarios(datos, prefs, enviados, ahora):
     hoy = ahora.date()
     mes = hoy.strftime("%Y-%m")
     out = []  # (clave, aviso)
-    # Día 1: resumen del mes anterior y recordatorio
+    ultimo_dia = hoy.day == calendar.monthrange(hoy.year, hoy.month)[1]
+    # Último día del mes, por la tarde: resumen del mes que acaba
+    if prefs.get("mensual", True) and ultimo_dia and ahora.hour >= 17:
+        ing, gas, dev = resumen_mes(datos, mes)
+        top = top_categoria(datos, mes)
+        cuerpo = f"Has gastado {eur(gas)}" + (f" (lo que más, {top[0]}: {eur(top[1])})" if top else "") + ". " + texto_ahorro(ing, gas, dev)
+        out.append((f"cierre:{mes}", {"titulo": f"📊 Así ha ido {MESES[hoy.month - 1]}", "cuerpo": cuerpo, "url": "./#resumen", "etiqueta": "cierre"}))
+        # 31 de diciembre: resumen del año
+        if hoy.month == 12:
+            anio = str(hoy.year)
+            meses = [f"{anio}-{m:02d}" for m in range(1, 13)]
+            ing = gas = dev = 0.0
+            for m in meses:
+                a, b, c = resumen_mes(datos, m)
+                ing, gas, dev = ing + a, gas + b, dev + c
+            invertido = sum(num(m.get("importe")) for m in datos.get("movimientos", []) if str(m.get("mes_nomina", "")).startswith(anio))
+            fotos = sorted((f for f in datos.get("historial", []) if str(f.get("fecha", "")).startswith(anio)), key=lambda f: f.get("fecha"))
+            ahora_total = sum(num(s.get("saldo")) for s in datos.get("saldos", []))
+            crece = f" Tu patrimonio ha pasado de {eur(total_foto(fotos[0]))} a {eur(ahora_total)}." if fotos else ""
+            cuerpo = texto_ahorro(ing, gas, dev) + (f" Has invertido {eur(invertido)}." if invertido else "") + crece
+            out.append((f"anual:{anio}", {"titulo": f"🎉 Tu {anio} en PatriApp", "cuerpo": cuerpo, "url": "./#anual", "etiqueta": "anual"}))
+    # Día 1: recordatorio
     if prefs.get("mensual", True) and hoy.day == 1:
-        anterior = (hoy.replace(day=1) - dt.timedelta(days=1)).strftime("%Y-%m")
-        ing, gas = resumen_mes(datos, anterior)
-        nombre = MESES[int(anterior[5:]) - 1]
-        if ing > 0:
-            ahorro = ing - gas
-            texto = f"Has ahorrado {eur(ahorro)} ({pct(ahorro / ing, 0).lstrip('+')})." if ahorro >= 0 else f"Has gastado {eur(-ahorro)} más de lo que ingresaste."
-        else:
-            texto = f"Gastaste {eur(gas)}."
-        out.append((f"mensual:{mes}", {"titulo": f"📅 Resumen de {nombre}", "cuerpo": texto + " Hoy toca actualizar tus saldos y ajustar la cartera.", "url": "./#resumen", "etiqueta": "mensual"}))
+        out.append((f"mensual:{mes}", {"titulo": f"📅 Empieza {MESES[hoy.month - 1]}", "cuerpo": "Toca actualizar tus saldos con lo que marca el banco y ajustar la cartera con MyInvestor.", "url": "./#saldos", "etiqueta": "mensual"}))
     # Día de cobro
     dia = int(num(prefs.get("diaCobro")))
     if dia > 0 and hoy.day == min(dia, calendar.monthrange(hoy.year, hoy.month)[1]):
         ya = any(i.get("mes") == mes and i.get("tipo") != "otro" for i in datos.get("ingresos", []))
         if not ya:
-            out.append((f"cobro:{mes}", {"titulo": "💰 ¿Has cobrado?", "cuerpo": "Apunta la nómina y te digo cuánto mover a ahorro e inversión.", "url": "./#nominas", "etiqueta": "cobro"}))
+            out.append((f"cobro:{mes}", {"titulo": "💰 ¿Has cobrado?", "cuerpo": "Apunta la nómina y te digo cuánto meter en cada sitio.", "url": "./#nominas", "etiqueta": "cobro"}))
     # Presupuesto
     if prefs.get("presupuesto", True):
         previsto, gastado = gastos_por_categoria(datos, mes)

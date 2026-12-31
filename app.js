@@ -498,6 +498,9 @@ function vistaPanel() {
     kpi('Invertido', eur0.format(res.inversion + ahorro), 'inversion', '#76e78e', '#inversion'),
     kpi('Colchón', col.gastoMes ? col.meses.toLocaleString('es-ES', {maximumFractionDigits: 1}) + ' meses' : '—', 'escudo', '#fbbf24', '#saldos')));
 
+  // Resumen del año (en diciembre y enero)
+  out.push(tarjetaAnual());
+
   // Avisos
   out.push(tarjetaAvisos());
 
@@ -521,7 +524,8 @@ function vistaPanel() {
   out.push(tarjetaAhorro());
 
   // Nómina
-  if (rep && !rep.cerrada) {
+  const pendienteNomina = rep ? sum(rep.rows.filter((x) => !x.otra), (x) => x.pendiente) : 0;
+  if (rep && !rep.cerrada && pendienteNomina > 0) {
     const c = st.config;
     out.push(h('section', {class: 'card'},
       h('div', {class: 'card-cab'}, h('h2', null, 'Reparte la nómina de ' + mesNombre(rep.nomina)), h('a', {class: 'btn-txt', href: '#nominas'}, 'Ver')),
@@ -530,7 +534,8 @@ function vistaPanel() {
         avatarGrupo(i === 0 ? 'Cuenta remunerada' : 'Inversión'),
         h('span', {class: 'fila-txt'}, h('span', null, x.destino), h('span', {class: 'e ' + (x.pendiente > 0 ? '' : 'ok')}, x.pendiente > 0 ? 'Pendiente ' + eur2.format(x.pendiente) : 'Hecho')),
         h('span', {class: 'fila-imp'}, eur2.format(x.importe))))),
-      h('button', {class: 'btn ancho', type: 'button', onclick: () => editRow('movimientos', null, {fecha: hoy(), mes_nomina: rep.nomina, destino: destinos()[0]})}, 'Apuntar transferencia')));
+      h('button', {class: 'btn pri ancho', type: 'button', onclick: () => asistenteNomina(rep.nomina)}, 'Ver cuánto mover y apuntarlo'),
+      h('button', {class: 'btn-txt', type: 'button', onclick: () => editRow('movimientos', null, {fecha: hoy(), mes_nomina: rep.nomina, destino: destinos()[0]})}, 'Apuntar otra transferencia a mano')));
   } else if (rep) {
     out.push(h('a', {class: 'aviso-fila', href: '#nominas'}, icono('check', 'ok'), 'Nómina de ' + mesNombre(rep.nomina) + ' repartida', icono('chevron', 'chev')));
   } else if (st.saldos.length) {
@@ -720,6 +725,8 @@ function editRow(tabla, id, inicial) {
     selector,
     h('div', {class: 'form'}, h('div', {class: 'row'}, sch.cols.filter((c) => !c.oculto).map((c) => campo(c, datosForm[c.k])))),
     tabla === 'gastos' ? h('p', {class: 'note ayuda-devuelven', hidden: true}, 'Pon la categoría del gasto que te devuelven (por ejemplo, Restaurantes si es tu parte de una cena) o «Partes de amigos (Bizum)». Restará de lo que has gastado.') : null,
+    tabla === 'ingresos' && !fila && state.saldos.some((r) => r.grupo === 'Liquidez') ? h('label', {class: 'chk'}, h('input', {type: 'checkbox', name: 'sumarNomina', checked: true}),
+      'Sumarla a ' + cuentaPorDefecto() + ' (desmárcalo si ya has puesto el saldo con la nómina)') : null,
     tabla === 'movimientos' && !fila ? h('label', {class: 'chk'}, h('input', {type: 'checkbox', name: 'mover', checked: true}),
       'Mover el dinero en mis saldos (sale de la cuenta corriente; si va a la cartera, se reparte entre los fondos)') : null,
     sch.ayuda && tabla !== 'gastos' ? h('p', {class: 'note'}, sch.ayuda) : null,
@@ -763,6 +770,13 @@ function editRow(tabla, id, inicial) {
     } else {
       if (tabla === 'recurrentes') o.ultimo = primerMesRecurrente(o);
       state[tabla].push({id: newId(), ...o});
+      if (tabla === 'ingresos' && esNomina(o)) {
+        const c = form.elements.sumarNomina && form.elements.sumarNomina.checked && buscarCuenta(cuentaPorDefecto());
+        if (c) { c.saldo = round2(c.saldo + o.importe); fotoSaldos(hoy()); }
+        save(); dlg.close(); render();
+        setTimeout(() => asistenteNomina(o.mes), 350);
+        return;
+      }
       if (tabla === 'movimientos' && form.elements.mover && form.elements.mover.checked) {
         const d = aplicarTransferencia(o);
         if (d) aviso = 'Transferencia apuntada: ' + d;
@@ -1313,6 +1327,7 @@ const VISTAS = {
   importar: [() => vistaImportar(), 'gastos', 'Importar'],
   'ajustar-cartera': [() => vistaAjustarCartera(), 'inversion', 'Ajustar cartera'],
   resumen: [() => vistaResumen(), 'gastos', 'Resumen del mes'],
+  anual: [() => vistaAnual(), 'panel', 'Tu año'],
   recurrentes: [() => vistaRecurrentes(), 'gastos', 'Recurrentes'],
   bienvenida: [() => vistaBienvenida(), 'panel', 'Bienvenida'],
   versiones: [() => vistaVersiones(), 'ajustes', 'Versiones'],
@@ -1344,7 +1359,7 @@ function render() {
   const correo = typeof usuario !== 'undefined' && usuario ? usuario.email : '';
   document.getElementById('avatar').textContent = ((nombreUsuario || correo || 'P').trim()[0] || 'P').toUpperCase();
   const fab = document.getElementById('fab');
-  fab.hidden = !(tab === 'panel' || tab === 'gastos') || ['presupuesto', 'importar', 'fire', 'nominas', 'resumen', 'recurrentes', 'bienvenida'].includes(nombre);
+  fab.hidden = !(tab === 'panel' || tab === 'gastos') || ['presupuesto', 'importar', 'fire', 'nominas', 'resumen', 'recurrentes', 'bienvenida', 'anual'].includes(nombre);
   document.querySelectorAll('.tabs [data-ico]').forEach((el) => { if (!el.firstChild) el.append(icono(el.dataset.ico)); });
   document.querySelectorAll('.tabs a').forEach((a) => {
     if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');

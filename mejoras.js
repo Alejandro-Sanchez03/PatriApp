@@ -110,7 +110,8 @@ function vistaResumen() {
           h('span', {class: 'b-gas', style: `height:${Math.max(2, Math.max(0, x.gastos) / max * 100)}%`})),
         h('span', {class: 'col-mes'}, mesNombre(x.m).slice(0, 3))))),
       h('p', {class: 'note'}, 'Tasa de ahorro = (ingresos − gastos) / ingresos del mes. Por encima del 20 % es un buen ritmo.')),
-    h('a', {class: 'aviso-fila', href: '#nominas'}, icono('documento'), 'Nóminas y transferencias', icono('chevron', 'chev'))];
+    h('a', {class: 'aviso-fila', href: '#nominas'}, icono('documento'), 'Nóminas y transferencias', icono('chevron', 'chev')),
+    h('a', {class: 'aviso-fila', href: '#anual', onclick: () => { anioSel = sel.slice(0, 4); }}, icono('reloj'), 'Ver el resumen de ' + sel.slice(0, 4), icono('chevron', 'chev'))];
 }
 
 function tarjetaAhorro() {
@@ -685,7 +686,7 @@ function vistaNotificaciones() {
   out.push(h('h3', {class: 'grupo-tit'}, 'Qué quieres recibir'),
     h('ul', {class: 'grupo'},
       chk('cartera', 'inversion', '#76e78e', 'Tu cartera cada lunes', 'Lo que han ganado o perdido tus fondos al actualizar los precios'),
-      chk('mensual', 'reloj', '#7aa2ff', 'Resumen y recordatorio el día 1', 'Cuánto ahorraste el mes anterior y aviso para actualizar saldos'),
+      chk('mensual', 'reloj', '#7aa2ff', 'Resúmenes y recordatorio', 'El último día de cada mes, cómo ha ido (y el 31 de diciembre, el año); el día 1, aviso para actualizar saldos'),
       chk('presupuesto', 'tarta', '#f472b6', 'Presupuesto', 'Al llegar al 90 % de una categoría y si te pasas'),
       h('li', null, h('div', {class: 'fila fila-chk'},
         h('span', {class: 'avatar sm', style: '--c:#fbbf24'}, icono('documento')),
@@ -757,4 +758,168 @@ function nuevoIngresoExtra(inicial = {}, reemplaza = null) {
     toast((esBizumRecibido(concepto) ? 'Te han hecho un Bizum de ' : 'Has recibido ') + eur2.format(importe) + destino);
   };
   abrirHoja();
+}
+
+/* ───────────────────────── Asistente de la nómina: «mete tanto aquí y tanto allí» ───────────────────────── */
+
+/* Gasto previsto del mes siguiente a la nómina: su presupuesto o, si no hay, la media de lo que te costaron los últimos meses. */
+function gastoPrevistoTrasNomina(st, nomina) {
+  const mes = mesSiguiente(nomina);
+  const pres = calcGastosMes(st, mes).previsto;
+  if (pres > 0) return {valor: pres, origen: 'tu presupuesto de ' + mesNombre(mes), mes};
+  const cerrados = mesesConMovimiento(st).filter((m) => m < hoy().slice(0, 7)).slice(-3).map((m) => calcGastosMes(st, m).neto).filter((v) => v > 0);
+  if (cerrados.length) return {valor: Math.round(sum(cerrados, (v) => v) / cerrados.length), origen: 'la media de tus últimos ' + cerrados.length + (cerrados.length === 1 ? ' mes' : ' meses'), mes};
+  return {valor: 0, origen: '', mes};
+}
+
+/* Reparto con un gasto previsto concreto (misma regla que la tarjeta de Inicio). */
+function repartoCon(st, nomina, previsto) {
+  const c = st.config;
+  const movido = sum(st.movimientos.filter((m) => m.mes_nomina === nomina), (m) => m.importe);
+  const corriente = sum(st.saldos.filter((r) => r.grupo === 'Liquidez'), (r) => r.saldo) + movido;
+  const sobra = Math.max(0, corriente - previsto - c.margen);
+  const tr = Math.round(sobra * c.pctTR / 10) * 10;
+  const idx = Math.max(0, Math.floor((sobra - tr) / 10) * 10);
+  return {corriente, sobra, tr, idx, queda: corriente - tr - idx, movido};
+}
+
+function asistenteNomina(nomina) {
+  nomina = nomina || ultimaNomina(state);
+  if (!nomina) return toast('Primero apunta tu nómina');
+  const dlg = document.getElementById('dialogo');
+  const form = document.getElementById('dialogo-form');
+  dlg.onclose = null;
+  const importe = sum(state.ingresos.filter((i) => i.mes === nomina && esNomina(i)), (i) => i.importe);
+  const prev = gastoPrevistoTrasNomina(state, nomina);
+  const [dTR, dInv] = destinos();
+  const gasto = h('input', {type: 'number', name: 'gasto', step: '1', inputmode: 'decimal', value: prev.valor ? String(Math.round(prev.valor)) : '', required: true, placeholder: 'Ej. 1000'});
+  const res = h('div', {class: 'reparto-res'});
+  let r = null;
+  const pintar = () => {
+    const g = coerce({t: 'money'}, gasto.value);
+    r = repartoCon(state, nomina, g);
+    const fila = (ico, color, titulo, detalle, valor, clase) => h('div', {class: 'fila'},
+      h('span', {class: 'avatar sm', style: '--c:' + color}, icono(ico)),
+      h('span', {class: 'fila-txt'}, h('span', null, titulo), detalle ? h('span', {class: 'e'}, detalle) : null),
+      h('span', {class: 'fila-imp ' + (clase || '')}, valor));
+    res.replaceChildren(...[
+      fila('banco', '#94a3b8', 'Se queda en tu cuenta', 'Gastos de ' + mesNombre(prev.mes) + ' + ' + eur0.format(state.config.margen) + ' de margen', eur2.format(r.queda)),
+      r.sobra > 0
+        ? [fila('hucha', '#22d3ee', 'Mueve a ' + dTR, pct0.format(state.config.pctTR) + ' de lo que sobra', eur0.format(r.tr), 'ok'),
+          fila('inversion', '#76e78e', 'Mueve a ' + dInv, pct0.format(1 - state.config.pctTR) + ' de lo que sobra', eur0.format(r.idx), 'ok')]
+        : h('p', {class: 'empty'}, 'Este mes no te sobra para ahorrar o invertir: déjalo todo en la cuenta.')].flat());
+    boton.disabled = !(r.tr + r.idx > 0);
+  };
+  const boton = h('button', {class: 'btn pri ancho', type: 'submit'}, 'Ya lo he movido: apuntarlo');
+  gasto.addEventListener('input', pintar);
+  form.replaceChildren(
+    h('div', {class: 'asa', 'aria-hidden': 'true'}),
+    h('div', {class: 'hoja-cab'},
+      h('button', {class: 'btn-txt', type: 'button', onclick: () => dlg.close()}, 'Luego'),
+      h('h3', null, 'Reparte tu nómina'),
+      h('span')),
+    h('p', {class: 'hoja-texto'}, 'Nómina de ' + mesNombre(nomina) + ': ', h('b', null, eur2.format(importe)), '. En tu cuenta corriente hay ', h('b', null, eur2.format(repartoCon(state, nomina, 0).corriente)), '.'),
+    h('label', {class: 'f'}, '¿Cuánto vas a gastar en ' + mesNombre(prev.mes) + '?', gasto),
+    prev.origen ? h('p', {class: 'note'}, 'Te propongo ' + eur0.format(prev.valor) + ' según ' + prev.origen + '. Cámbialo si este mes será distinto (por ejemplo, más o menos noches de apartamento).') : h('p', {class: 'note'}, 'Pon lo que calculas gastar ese mes.'),
+    res,
+    boton,
+    h('p', {class: 'note'}, 'Haz las transferencias desde tu banco y pulsa el botón: se apuntan y se mueve el dinero en tus saldos.'));
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    if (!form.reportValidity() || !r) return;
+    const g = coerce({t: 'money'}, gasto.value);
+    // Si no había presupuesto del mes siguiente, se guarda lo que has dicho para que el resto de la app cuadre
+    if (!calcGastosMes(state, prev.mes).previsto && g > 0) state.presupuesto.push({id: newId(), mes: prev.mes, concepto: 'Gastos del mes', cantidad: 1, unidad: 'mes', precio: g, pendiente: false});
+    for (const [destino, imp] of [[dTR, r.tr], [dInv, r.idx]]) {
+      if (!(imp > 0)) continue;
+      const m = {id: newId(), fecha: hoy(), mes_nomina: nomina, destino, importe: imp};
+      state.movimientos.push(m);
+      aplicarTransferencia(m);
+    }
+    save();
+    dlg.close();
+    render();
+    toast('Apuntado: ' + eur0.format(r.tr) + ' a ' + dTR + ' y ' + eur0.format(r.idx) + ' a ' + dInv);
+  };
+  pintar();
+  abrirHoja();
+}
+
+/* ───────────────────────── Resumen del año ───────────────────────── */
+
+let anioSel = null;
+function resumenAnio(st, anio) {
+  const meses = Array.from({length: 12}, (_, i) => anio + '-' + String(i + 1).padStart(2, '0')).filter((m) => m <= hoy().slice(0, 7));
+  const porMes = meses.map((m) => resumenMes(st, m)).filter((r) => r.ingresos || r.gastos || r.devuelto);
+  const nomina = sum(st.ingresos.filter((i) => String(i.mes).startsWith(anio) && esNomina(i)), (i) => i.importe);
+  const otros = sum(st.ingresos.filter((i) => String(i.mes).startsWith(anio) && !esNomina(i)), (i) => i.importe);
+  const gastos = sum(porMes, (r) => r.gastos), devuelto = sum(porMes, (r) => r.devuelto);
+  const invertido = sum(st.movimientos.filter((m) => String(m.mes_nomina).startsWith(anio)), (m) => m.importe);
+  const ahorro = nomina + otros + devuelto - gastos;
+  // Categorías: lo que te costaron en el año (pagado − devuelto)
+  const cats = {};
+  for (const g of st.gastos) if (String(g.fecha).startsWith(anio)) cats[g.categoria] = (cats[g.categoria] || 0) + g.importe;
+  const top = Object.entries(cats).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  // Patrimonio: primera foto del año frente a hoy (o la última foto del año si ya terminó)
+  const fotos = st.historial.filter((x) => String(x.fecha).startsWith(anio)).sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
+  const inicio = fotos.length ? totHist(fotos[0]) : null;
+  const fin = anio === hoy().slice(0, 4) ? calcResumen(st).patrimonio : fotos.length ? totHist(fotos[fotos.length - 1]) : null;
+  const mejor = porMes.filter((r) => r.tasa != null).sort((a, b) => b.ahorro - a.ahorro)[0] || null;
+  return {anio, porMes, nomina, otros, ingresos: nomina + otros, gastos, devuelto, invertido, ahorro, tasa: nomina + otros ? ahorro / (nomina + otros) : null,
+    top, inicio, fin, desde: fotos.length ? fotos[0].fecha : null, mejor};
+}
+
+function vistaAnual() {
+  const st = state;
+  const anios = [...new Set([...st.gastos.map((g) => String(g.fecha).slice(0, 4)), ...st.ingresos.map((i) => String(i.mes).slice(0, 4))].filter((a) => /^\d{4}$/.test(a)))].sort();
+  if (!anios.length) return [volver('#panel', 'Inicio'), h('p', {class: 'empty'}, 'Aún no hay datos para el resumen del año.')];
+  if (!anioSel || !anios.includes(anioSel)) anioSel = hoy().slice(5) <= '01-31' && anios.includes(String(Number(hoy().slice(0, 4)) - 1)) ? String(Number(hoy().slice(0, 4)) - 1) : anios[anios.length - 1];
+  const r = resumenAnio(st, anioSel), i = anios.indexOf(anioSel);
+  const ir = (a) => { anioSel = a; render(); };
+  const maxAh = Math.max(1, ...r.porMes.map((x) => Math.abs(x.ahorro)));
+  const totTop = sum(r.top, (x) => x[1]) || 1;
+  const f = calcFire(st);
+  return [volver('#panel', 'Inicio'),
+    h('div', {class: 'mes-nav'},
+      h('button', {class: 'redondo', type: 'button', 'aria-label': 'Año anterior', disabled: i <= 0, onclick: () => ir(anios[i - 1])}, icono('atras')),
+      h('span', {class: 'mes-nombre'}, 'Tu ' + anioSel),
+      h('button', {class: 'redondo', type: 'button', 'aria-label': 'Año siguiente', disabled: i >= anios.length - 1, onclick: () => ir(anios[i + 1])}, icono('chevron'))),
+    h('section', {class: 'heroe heroe-centro'},
+      h('span', {class: 'heroe-lbl'}, r.ahorro >= 0 ? 'Has ahorrado en ' + anioSel : 'Has gastado de más en ' + anioSel),
+      h('span', {class: 'heroe-num ' + (r.ahorro >= 0 ? '' : 'bad')}, eur2.format(Math.abs(r.ahorro))),
+      r.tasa != null ? h('span', {class: 'heroe-sub'}, h('span', {class: 'pill ' + (r.tasa >= 0 ? 'pill-ok' : 'pill-bad')}, 'Tasa de ahorro ' + pct1.format(r.tasa))) : null,
+      r.inicio != null && r.fin != null ? h('span', {class: 'heroe-sub'}, 'Patrimonio: ' + eur0.format(r.inicio) + ' → ', h('b', null, eur0.format(r.fin)), ' ', h('span', {class: r.fin >= r.inicio ? 'ok' : 'bad'}, '(' + (r.fin >= r.inicio ? '+' : '−') + eur0.format(Math.abs(r.fin - r.inicio)) + ')')) : null),
+    h('div', {class: 'kpis'},
+      h('div', {class: 'kpi'}, h('span', {class: 'kpi-lbl'}, 'Ingresos'), h('span', {class: 'kpi-num ok'}, eur0.format(r.ingresos))),
+      h('div', {class: 'kpi'}, h('span', {class: 'kpi-lbl'}, 'Gastos'), h('span', {class: 'kpi-num'}, eur0.format(r.gastos))),
+      h('div', {class: 'kpi'}, h('span', {class: 'kpi-lbl'}, 'Invertido'), h('span', {class: 'kpi-num'}, eur0.format(r.invertido)))),
+    r.devuelto || r.otros ? h('p', {class: 'note centro'}, [r.devuelto ? 'Te devolvieron ' + eur0.format(r.devuelto) + ' (Bizum y devoluciones)' : '', r.otros ? 'te dieron ' + eur0.format(r.otros) + ' aparte de la nómina' : ''].filter(Boolean).join(' y ') + '.') : null,
+    r.porMes.length ? h('section', {class: 'card'},
+      h('div', {class: 'card-cab'}, h('h2', null, 'Ahorro mes a mes'), r.mejor ? h('span', {class: 'sub'}, 'Mejor: ' + mesNombre(r.mejor.m)) : null),
+      h('div', {class: 'columnas'}, r.porMes.map((x) => h('button', {class: 'columna', type: 'button', onclick: () => { mesResumenSel = x.m; location.hash = '#resumen'; }, 'aria-label': mesLargo(x.m) + ': ' + eur0.format(x.ahorro)},
+        h('span', {class: 'col-num ' + (x.ahorro >= 0 ? '' : 'bad')}, eur0.format(x.ahorro)),
+        h('span', {class: 'col-barra'}, h('span', {class: x.ahorro >= 0 ? '' : 'neg', style: `height:${Math.max(3, Math.abs(x.ahorro) / maxAh * 100)}%`})),
+        h('span', {class: 'col-mes'}, mesNombre(x.m).slice(0, 3)))))) : null,
+    r.top.length ? h('section', {class: 'card'},
+      h('h2', null, 'En qué se te fue más'),
+      h('ul', {class: 'lista'}, r.top.map(([cat, v]) => h('li', {class: 'fila'},
+        avatarCategoria(cat),
+        h('span', {class: 'fila-txt'}, h('span', null, cat), h('span', {class: 'e'}, pct0.format(v / totTop) + ' de estas categorías')),
+        h('span', {class: 'fila-imp'}, eur0.format(v)))))) : null,
+    f.objetivo ? h('a', {class: 'card card-enlace', href: '#fire'},
+      h('div', {class: 'card-cab'}, h('h2', null, 'Rumbo a la libertad financiera'), icono('chevron', 'chev')),
+      h('span', {class: 'track grueso'}, h('span', {class: 'fill', style: `width:${f.progreso * 100}%;background:linear-gradient(90deg, var(--accent-2), var(--accent))`})),
+      h('span', {class: 'sub'}, pct1.format(f.progreso) + ' de tu objetivo' + (f.alcanzable ? ' · a este ritmo, en ' + f.fechaMeta.getFullYear() : ''))) : null];
+}
+
+/* Tarjeta de Inicio: del 15 de diciembre al 31 de enero. */
+function tarjetaAnual() {
+  const d = hoy().slice(5);
+  if (!(d >= '12-15' || d <= '01-31')) return null;
+  const anio = d >= '12-15' ? hoy().slice(0, 4) : String(Number(hoy().slice(0, 4)) - 1);
+  const r = resumenAnio(state, anio);
+  if (!r.porMes.length) return null;
+  return h('a', {class: 'card card-enlace anual', href: '#anual', onclick: () => { anioSel = anio; }},
+    h('div', {class: 'card-cab'}, h('h2', null, '🎉 Tu ' + anio + ' en resumen'), icono('chevron', 'chev')),
+    h('span', {class: 'sub'}, (r.ahorro >= 0 ? 'Has ahorrado ' : 'Has gastado de más ') + eur0.format(Math.abs(r.ahorro)) + (r.invertido ? ' e invertido ' + eur0.format(r.invertido) : '') + '. Tócalo para verlo entero.'));
 }

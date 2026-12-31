@@ -292,9 +292,15 @@ function vistaImportar() {
     boton.disabled = !sel.length;
   };
   boton.addEventListener('click', () => {
-    let n = 0;
+    let n = 0, nominaNueva = null;
     for (const r of filas.filter((x) => x.incluir)) {
-      if (r.tipo === 'nomina') state.ingresos.push({id: newId(), mes: r.fecha.slice(0, 7), concepto: 'Nómina', importe: r.importe, cerrada: false});
+      if (r.tipo === 'nomina') {
+        state.ingresos.push({id: newId(), mes: r.fecha.slice(0, 7), concepto: 'Nómina', importe: r.importe, cerrada: false, fecha: r.fecha});
+        // Se suma a la cuenta solo si es posterior a la última vez que pusiste el saldo real
+        const c = buscarCuenta(cuentaPorDefecto()), f = c ? saldoPuestoEl(c).slice(0, 10) : '';
+        if (c && (!f || r.fecha > f)) c.saldo = round2(c.saldo + r.importe);
+        nominaNueva = r.fecha.slice(0, 7);
+      }
       else if (r.tipo === 'gasto') { const g = {id: newId(), fecha: r.fecha, concepto: r.concepto, categoria: r.categoria || 'Otros', importe: r.importe, cuenta: cuentaPorDefecto()}; descontarGasto(g, {delBanco: true}); state.gastos.push(g); }
       else continue;
       n++;
@@ -304,6 +310,7 @@ function vistaImportar() {
     mesGastosSel = null;
     location.hash = '#gastos';
     toast(n + (n === 1 ? ' movimiento añadido' : ' movimientos añadidos'));
+    if (nominaNueva) setTimeout(() => asistenteNomina(nominaNueva), 600);
   });
   actualizar();
 

@@ -497,3 +497,13 @@ input.pin { letter-spacing: .6em; text-align: center; font-size: 1.6rem; font-we
 
 .segmentos.tres { grid-template-columns: 1fr 1fr 1fr; }
 .segmentos.tres .seg { font-size: .82rem; padding: 10px 4px; }
+
+/* Asistente de la nómina */
+.reparto-res { display: grid; gap: 2px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px; padding: 4px 14px; }
+.reparto-res .fila + .fila { border-top: 1px solid var(--line); }
+.reparto-res .fila-imp { font-size: 1.1rem; }
+
+.col-barra span.neg { background: color-mix(in srgb, var(--bad) 60%, transparent); }
+.card.anual { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, var(--panel)), var(--panel)); }
+
+.reparto-res .fila-txt > span:first-child, .reparto-res .fila-txt .e { white-space: normal; }
