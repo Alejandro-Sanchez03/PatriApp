@@ -201,3 +201,7 @@ input[type=text], input[type=number], input[type=date], input[type=month], input
 @media (prefers-reduced-motion: reduce) {
   .card-enlace:active, .kpi:active, .acceso-btn:active, .aviso-fila:active, button.fila:active, a.fila:active { transform: none; }
 }
+
+/* Safari no pinta un trozo con opacidad dentro de un texto con degradado (background-clip: text):
+   los céntimos llevan su propio color, sin opacidad. */
+.heroe-num .dec { opacity: 1; color: color-mix(in srgb, var(--fg) 62%, transparent); -webkit-text-fill-color: color-mix(in srgb, var(--fg) 62%, transparent); background: none; }
