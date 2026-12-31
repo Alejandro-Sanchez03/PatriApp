@@ -709,7 +709,11 @@ function vistaNotificaciones() {
           if (error) throw error;
           estadoAvisos = {...estadoAvisos, prefs};
           toast('Pedida: te llegará en el próximo envío (mañana, mediodía o tarde)');
-        } catch (err) { toast('No se pudo pedir. ¿Tienes conexión?'); }
+        } catch (err) {
+          const msg = (err && (err.message || err.details || err.code)) || String(err);
+          console.error('Prueba de notificación', err);
+          toast('No se pudo pedir: ' + String(msg).slice(0, 120));
+        }
       }}, 'Recibir una notificación real'),
       h('button', {class: 'btn dan', type: 'button', onclick: desactivarAvisos}, 'Desactivar aquí'))));
   }
