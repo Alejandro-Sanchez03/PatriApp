@@ -482,7 +482,7 @@ function vistaPanel() {
   pintarSub(null);
 
   out.push(h('section', {class: 'heroe'},
-    h('span', {class: 'heroe-lbl'}, 'Patrimonio neto'),
+    h('span', {class: 'heroe-lbl'}, 'Patrimonio neto', botonInfo('patrimonio')),
     num, sub,
     graficoArea(tramo, pintarSub),
     h('div', {class: 'chips', role: 'group', 'aria-label': 'Periodo'}, PERIODOS.map(([k, t]) =>
@@ -491,13 +491,13 @@ function vistaPanel() {
 
   // Resumen rápido
   const ahorro = sum(st.saldos.filter((r) => r.grupo === 'Cuenta remunerada'), (r) => r.saldo);
-  const kpi = (label, valor, ico, color, href) => h('a', {class: 'kpi', href},
+  const kpi = (label, valor, ico, color, href, info) => h('a', {class: 'kpi', href},
     h('span', {class: 'avatar sm', style: '--c:' + color}, icono(ico)),
-    h('span', {class: 'kpi-lbl'}, label), h('span', {class: 'kpi-num'}, valor));
+    h('span', {class: 'kpi-lbl'}, label, info ? botonInfo(info) : null), h('span', {class: 'kpi-num'}, valor));
   out.push(h('div', {class: 'kpis'},
-    kpi('Disponible', eur0.format(res.liquidez), 'banco', '#94a3b8', '#saldos'),
-    kpi('Invertido', eur0.format(res.inversion + ahorro), 'inversion', '#76e78e', '#inversion'),
-    kpi('Colchón', col.gastoMes ? col.meses.toLocaleString('es-ES', {maximumFractionDigits: 1}) + ' meses' : '—', 'escudo', '#fbbf24', '#saldos')));
+    kpi('Disponible', eur0.format(res.liquidez), 'banco', '#94a3b8', '#saldos', 'disponible'),
+    kpi('Invertido', eur0.format(res.inversion + ahorro), 'inversion', '#76e78e', '#inversion', 'invertido'),
+    kpi('Colchón', col.gastoMes ? col.meses.toLocaleString('es-ES', {maximumFractionDigits: 1}) + ' meses' : '—', 'escudo', '#fbbf24', '#saldos', 'colchon')));
 
   // Resumen del año (en diciembre y enero)
   out.push(tarjetaAnual());
@@ -822,7 +822,7 @@ function tablaEditable(tabla, {orden, limite, cols, titulo} = {}) {
         h('span', {class: 'fila-txt'}, h('span', null, fmtCell(prim, r[prim.k]) || '—'), h('span', {class: 'e'}, texto2(r))),
         imp ? h('span', {class: 'fila-imp ' + (r[imp.k] < 0 ? 'ok' : '')}, fmtCell(imp, r[imp.k])) : null,
         icono('chevron', 'chev')))))
-      : h('p', {class: 'empty'}, 'Todavía no hay nada. Pulsa «Añadir».'),
+      : vacio({ingresos: 'nomina', movimientos: 'hucha', presupuesto: 'calendario', recurrentes: 'calendario', cartera: 'grafico'}[tabla] || 'ticket', 'Todavía no hay nada', 'Pulsa «Añadir» para empezar.'),
     limite && total > limite ? h('p', {class: 'note'}, 'Mostrando ' + limite + ' de ' + total + '.') : null,
     sch.ayuda ? h('p', {class: 'note'}, sch.ayuda) : null);
 }
@@ -914,7 +914,7 @@ function vistaGastos() {
   if (devueltos.length) {
     const bizums = devueltos.filter((g) => esBizumRecibido(g.concepto) || esBizumRecibido(g.categoria));
     out.push(h('section', {class: 'card'},
-      h('div', {class: 'card-cab'}, h('h2', null, 'Bizum y devoluciones'),
+      h('div', {class: 'card-cab'}, h('h2', null, 'Bizum y devoluciones', botonInfo('devuelto')),
         h('button', {class: 'btn-txt', type: 'button', onclick: () => { filtroCategoria = filtroCategoria === DEVUELTOS ? null : DEVUELTOS; render(); }}, filtroCategoria === DEVUELTOS ? 'Ver todo' : 'Ver')),
       h('div', {class: 'fila-sep'},
         h('span', {class: 'num-m ok'}, '+' + eur2.format(gm.devuelto)),
@@ -931,13 +931,13 @@ function vistaGastos() {
     if (q) {
       lista = st.gastos.filter((g) => sinTildes(g.concepto + ' ' + g.categoria).includes(q)).sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
       titulo.textContent = lista.length + ' resultados · ' + eur2.format(sum(lista, (g) => g.importe));
-      vacio = 'Nada coincide con «' + busquedaGastos.trim() + '».';
+      vacio = ['buscar', 'Sin resultados', 'Nada coincide con «' + busquedaGastos.trim() + '».'];
     } else {
       lista = filtroCategoria === DEVUELTOS ? delMes.filter((g) => g.importe < 0) : filtroCategoria ? delMes.filter((g) => g.categoria === filtroCategoria) : delMes;
       titulo.textContent = 'Movimientos · ' + lista.length;
-      vacio = 'No hay gastos en ' + mesNombre(sel) + '. Pulsa + para añadir uno.';
+      vacio = filtroCategoria ? ['buscar', 'Nada en esta categoría', 'Este mes no hay movimientos de este tipo.'] : ['ticket', 'Aún no hay gastos en ' + mesNombre(sel), 'Pulsa + para apuntar uno, o importa los movimientos de tu banco.'];
     }
-    contenedor.replaceChildren(lista.length ? h('ul', {class: 'lista'}, lista.slice(0, 200).map((g) => filaGasto(g, !!q))) : h('p', {class: 'empty'}, vacio));
+    contenedor.replaceChildren(lista.length ? h('ul', {class: 'lista'}, lista.slice(0, 200).map((g) => filaGasto(g, !!q))) : window.vacio(...vacio));
   };
   const buscador = h('input', {type: 'search', class: 'buscador', placeholder: 'Buscar en todos los meses', value: busquedaGastos, 'aria-label': 'Buscar gastos', autocomplete: 'off'});
   buscador.addEventListener('input', () => { busquedaGastos = buscador.value; pintarMovs(); });
@@ -993,7 +993,7 @@ function vistaSaldos() {
   const out = [h('section', {class: 'heroe heroe-peq'}, h('span', {class: 'heroe-lbl'}, 'Total en tus cuentas'), h('span', {class: 'heroe-num'}, eur2.format(total)))];
   if (!state.saldos.length) {
     out.push(h('section', {class: 'card'},
-      h('p', {class: 'empty'}, 'Todavía no tienes cuentas.'),
+      vacio('hucha', 'Todavía no tienes cuentas', 'Añade tu cuenta corriente, tus ahorros y tus inversiones.'),
       h('button', {class: 'btn pri ancho', type: 'button', onclick: nueva}, 'Añadir mi primera cuenta')));
     return out;
   }
@@ -1054,7 +1054,7 @@ function vistaInversion() {
     out.push(carteraCard(res));
     out.push(tarjetaImpuestos(res));
   } else {
-    out.push(h('section', {class: 'card'}, h('p', {class: 'empty'}, 'Añade tus fondos con su ISIN y participaciones.'), h('button', {class: 'btn pri', type: 'button', onclick: () => editRow('cartera', null)}, 'Añadir fondo')));
+    out.push(h('section', {class: 'card'}, vacio('grafico', 'Empieza tu cartera', 'Añade tus fondos con su ISIN y participaciones y sus precios se actualizarán solos cada lunes.', {texto: 'Añadir fondo', onclick: () => editRow('cartera', null)})));
   }
   out.push(h('section', {class: 'card'},
     h('div', {class: 'card-cab'}, h('h2', null, 'Precios'), h('button', {class: 'btn-txt', type: 'button', onclick: () => actualizarPrecios(true)}, 'Actualizar')),
@@ -1367,6 +1367,7 @@ function render() {
   });
   vista.replaceChildren(...fn().flat(Infinity).filter(Boolean));
   decorarCifras(vista);
+  if (ultimaVista !== nombre) animarCifras(vista);
   document.body.classList.toggle('con-scroll', window.scrollY > 8);
   if (ultimaVista !== nombre) {
     window.scrollTo(0, 0);

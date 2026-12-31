@@ -83,7 +83,7 @@ function vistaResumen() {
       h('span', {class: 'heroe-lbl'}, r.ahorro >= 0 ? 'Has ahorrado' : 'Has gastado de más'),
       h('span', {class: 'heroe-num ' + (r.ahorro >= 0 ? '' : 'bad')}, eur2.format(Math.abs(r.ahorro))),
       r.tasa != null
-        ? h('span', {class: 'heroe-sub'}, h('span', {class: 'pill ' + (r.tasa >= 0 ? 'pill-ok' : 'pill-bad')}, 'Tasa de ahorro ' + pct1.format(r.tasa)))
+        ? h('span', {class: 'heroe-sub'}, h('span', {class: 'pill ' + (r.tasa >= 0 ? 'pill-ok' : 'pill-bad')}, 'Tasa de ahorro ' + pct1.format(r.tasa)), botonInfo('tasa'))
         : h('span', {class: 'heroe-sub'}, 'Apunta la nómina de ' + mesNombre(sel) + ' para ver tu tasa de ahorro')),
     h('div', {class: 'kpis'},
       h('div', {class: 'kpi'}, h('span', {class: 'kpi-lbl'}, 'Ingresos'), h('span', {class: 'kpi-num ok'}, eur0.format(r.ingresos))),
@@ -309,7 +309,7 @@ function vistaVersiones() {
             h('span', {class: 'avatar sm', style: '--c:#fbbf24'}, icono('reloj')),
             h('span', {class: 'fila-txt'}, h('span', null, fechaHora(v.creado))),
             icono('chevron', 'chev')))))
-        : h('p', {class: 'empty'}, 'Todavía no hay versiones: aparecerán cuando hagas cambios.')));
+        : vacio('reloj', 'Todavía no hay versiones', 'Aparecerán cuando hagas cambios.')));
   }
   const locales = copiasLocales();
   out.push(h('section', {class: 'card'},
@@ -816,7 +816,7 @@ function asistenteNomina(nomina) {
     h('div', {class: 'asa', 'aria-hidden': 'true'}),
     h('div', {class: 'hoja-cab'},
       h('button', {class: 'btn-txt', type: 'button', onclick: () => dlg.close()}, 'Luego'),
-      h('h3', null, 'Reparte tu nómina'),
+      h('h3', null, 'Reparte tu nómina', botonInfo('nomina')),
       h('span')),
     h('p', {class: 'hoja-texto'}, 'Nómina de ' + mesNombre(nomina) + ': ', h('b', null, eur2.format(importe)), '. En tu cuenta corriente hay ', h('b', null, eur2.format(repartoCon(state, nomina, 0).corriente)), '.'),
     h('label', {class: 'f'}, '¿Cuánto vas a gastar en ' + mesNombre(prev.mes) + '?', gasto),
@@ -840,6 +840,7 @@ function asistenteNomina(nomina) {
     dlg.close();
     render();
     toast('Apuntado: ' + eur0.format(r.tr) + ' a ' + dTR + ' y ' + eur0.format(r.idx) + ' a ' + dInv);
+    celebrar();
   };
   pintar();
   abrirHoja();
@@ -872,7 +873,8 @@ function resumenAnio(st, anio) {
 function vistaAnual() {
   const st = state;
   const anios = [...new Set([...st.gastos.map((g) => String(g.fecha).slice(0, 4)), ...st.ingresos.map((i) => String(i.mes).slice(0, 4))].filter((a) => /^\d{4}$/.test(a)))].sort();
-  if (!anios.length) return [volver('#panel', 'Inicio'), h('p', {class: 'empty'}, 'Aún no hay datos para el resumen del año.')];
+  if (!anios.length) return [volver('#panel', 'Inicio'), vacio('trofeo', 'Aún no hay datos', 'Cuando apuntes gastos e ingresos verás aquí el resumen del año.')];
+  if (ultimaVista !== 'anual') setTimeout(celebrar, 400);
   if (!anioSel || !anios.includes(anioSel)) anioSel = hoy().slice(5) <= '01-31' && anios.includes(String(Number(hoy().slice(0, 4)) - 1)) ? String(Number(hoy().slice(0, 4)) - 1) : anios[anios.length - 1];
   const r = resumenAnio(st, anioSel), i = anios.indexOf(anioSel);
   const ir = (a) => { anioSel = a; render(); };
@@ -887,7 +889,7 @@ function vistaAnual() {
     h('section', {class: 'heroe heroe-centro'},
       h('span', {class: 'heroe-lbl'}, r.ahorro >= 0 ? 'Has ahorrado en ' + anioSel : 'Has gastado de más en ' + anioSel),
       h('span', {class: 'heroe-num ' + (r.ahorro >= 0 ? '' : 'bad')}, eur2.format(Math.abs(r.ahorro))),
-      r.tasa != null ? h('span', {class: 'heroe-sub'}, h('span', {class: 'pill ' + (r.tasa >= 0 ? 'pill-ok' : 'pill-bad')}, 'Tasa de ahorro ' + pct1.format(r.tasa))) : null,
+      r.tasa != null ? h('span', {class: 'heroe-sub'}, h('span', {class: 'pill ' + (r.tasa >= 0 ? 'pill-ok' : 'pill-bad')}, 'Tasa de ahorro ' + pct1.format(r.tasa)), botonInfo('tasa')) : null,
       r.inicio != null && r.fin != null ? h('span', {class: 'heroe-sub'}, 'Patrimonio: ' + eur0.format(r.inicio) + ' → ', h('b', null, eur0.format(r.fin)), ' ', h('span', {class: r.fin >= r.inicio ? 'ok' : 'bad'}, '(' + (r.fin >= r.inicio ? '+' : '−') + eur0.format(Math.abs(r.fin - r.inicio)) + ')')) : null),
     h('div', {class: 'kpis'},
       h('div', {class: 'kpi'}, h('span', {class: 'kpi-lbl'}, 'Ingresos'), h('span', {class: 'kpi-num ok'}, eur0.format(r.ingresos))),

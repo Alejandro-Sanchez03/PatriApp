@@ -1,0 +1,86 @@
+/* Animaciones e ilustraciones de PatriApp. */
+
+/* ── Colores de las ilustraciones (se adaptan al tema) ── */
+.ilustracion { width: 168px; height: auto; display: block; margin: 0 auto; overflow: visible; }
+.ilustracion.grande { width: 200px; }
+.ilustracion .i-a { fill: var(--accent); }
+.ilustracion .i-a2 { fill: color-mix(in srgb, var(--accent) 45%, var(--panel-2)); }
+.ilustracion .i-p { fill: var(--panel-2); }
+.ilustracion .i-m { fill: var(--muted); }
+.ilustracion .i-o { fill: var(--oro, #e8c983); }
+.ilustracion .i-fg { fill: var(--fg); }
+.ilustracion .i-t { stroke: var(--line-2, var(--line)); stroke-width: 2; }
+.ilustracion .i-t-a { stroke: var(--accent); stroke-width: 4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ilustracion .i-t-b { stroke: var(--bg); stroke-width: 5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ilustracion .i-t-g { stroke: var(--muted); stroke-width: 7; fill: none; stroke-linecap: round; }
+.ilustracion .i-txt { fill: var(--bg); font: 800 26px var(--sans); }
+
+/* Movimientos de las ilustraciones */
+.ilustracion .flota { animation: flotar 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.ilustracion .d2 { animation-delay: -1.4s; }
+.ilustracion .sube { animation: subir-sobre 2.8s ease-in-out infinite; }
+.ilustracion .cae { animation: caer-moneda 2.6s cubic-bezier(.5, 0, .7, 1) infinite; }
+.ilustracion .dibuja { stroke-dasharray: 160; stroke-dashoffset: 160; animation: trazar-ilu 1.2s .2s ease-out forwards; }
+.ilustracion .ondea { animation: ondear 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: left center; }
+.ilustracion .onda { animation: latido 1.6s ease-in-out infinite; }
+.ilustracion .late { animation: latido 1.8s ease-in-out infinite; }
+.ilustracion .gira { animation: girar-aguja 6s linear infinite; transform-box: view-box; transform-origin: 100px 66px; }
+@keyframes flotar { 50% { transform: translateY(-7px); } }
+@keyframes subir-sobre { 0%, 100% { transform: translateY(6px); } 50% { transform: translateY(-4px); } }
+@keyframes caer-moneda { 0% { transform: translateY(-14px); opacity: 0; } 25% { opacity: 1; } 70% { transform: translateY(22px); opacity: 1; } 100% { transform: translateY(26px); opacity: 0; } }
+@keyframes trazar-ilu { to { stroke-dashoffset: 0; } }
+@keyframes ondear { 50% { transform: skewY(-6deg) scaleX(.92); } }
+@keyframes latido { 50% { opacity: .35; } }
+@keyframes girar-aguja { to { transform: rotate(360deg); } }
+
+/* ── Estados vacíos ── */
+.vacio { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 10px 8px 14px; }
+.vacio .ilustracion { width: 150px; margin-bottom: 4px; }
+.vacio-tit { margin: 0; font-weight: 650; font-size: 1rem; letter-spacing: -.01em; }
+.vacio-txt { margin: 0; color: var(--muted); font-size: .88rem; max-width: 30ch; line-height: 1.45; }
+.vacio .btn { margin-top: 6px; }
+dialog .ilustracion.grande { margin: 6px auto 0; }
+dialog h3 + .hoja-texto { margin-top: -4px; }
+
+/* ── Botón ⓘ ── */
+.info { border: 0; background: none; padding: 2px; margin-left: 4px; color: var(--muted); cursor: pointer; display: inline-grid; place-items: center; vertical-align: middle; border-radius: 50%; }
+.info .ico-svg { width: 15px; height: 15px; }
+.info:active { transform: scale(.9); }
+.heroe-lbl { display: inline-flex; align-items: center; }
+.kpi-lbl { display: inline-flex; align-items: center; }
+
+/* ── Entrada de pantalla: tarjetas escalonadas, barras que crecen ── */
+.vista.entra .kpis > * { animation: subir .45s cubic-bezier(.2, .8, .2, 1) both; }
+.vista.entra .kpis > *:nth-child(2) { animation-delay: .06s; }
+.vista.entra .kpis > *:nth-child(3) { animation-delay: .12s; }
+.vista.entra .fill, .vista.entra .reparto span, .vista.entra .mix span { animation: crecer .9s .15s cubic-bezier(.2, .8, .2, 1) both; transform-origin: left center; }
+@keyframes crecer { from { transform: scaleX(0); } }
+.vista.entra .col-barra span { animation: crecer-v .8s .15s cubic-bezier(.2, .8, .2, 1) both; transform-origin: bottom center; }
+@keyframes crecer-v { from { transform: scaleY(0); } }
+.vista.entra .lista > li { animation: aparecer .4s cubic-bezier(.2, .8, .2, 1) both; }
+.vista.entra .lista > li:nth-child(2) { animation-delay: .03s; } .vista.entra .lista > li:nth-child(3) { animation-delay: .06s; }
+.vista.entra .lista > li:nth-child(4) { animation-delay: .09s; } .vista.entra .lista > li:nth-child(5) { animation-delay: .12s; }
+.vista.entra .lista > li:nth-child(n+6) { animation-delay: .15s; }
+@keyframes aparecer { from { opacity: 0; transform: translateX(-6px); } }
+
+/* ── Pestañas: saltito al tocar ── */
+.tabs a.salta .ico { animation: saltito .45s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes saltito { 30% { transform: translateY(-5px) scale(1.08); } 60% { transform: translateY(1px) scale(.97); } }
+
+/* ── Botón + : late suavemente para que se vea ── */
+.fab { animation: aparece-fab .5s .2s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes aparece-fab { from { transform: scale(.3); opacity: 0; } }
+
+/* ── Aviso flotante con rebote ── */
+.toast { animation: bajar-rebote .45s cubic-bezier(.3, 1.5, .5, 1); }
+@keyframes bajar-rebote { from { opacity: 0; transform: translate(-50%, -16px) scale(.96); } }
+
+/* ── Confeti ── */
+.confeti { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+.confeti span { position: absolute; top: -20px; animation-name: confeti; animation-timing-function: cubic-bezier(.25, .6, .4, 1); animation-fill-mode: forwards; opacity: .95; }
+@keyframes confeti { to { transform: translate(var(--dx), 105vh) rotate(var(--rot)); opacity: .9; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ilustracion *, .vista.entra *, .tabs a.salta .ico, .fab, .toast { animation: none !important; }
+  .ilustracion .dibuja { stroke-dashoffset: 0; }
+}

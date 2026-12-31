@@ -54,7 +54,7 @@ function tarjetaFire() {
   if (!f.objetivo) return null;
   const edad = state.config.fireEdad > 0 ? state.config.fireEdad + Math.round(f.meses / 12) : 0;
   return h('a', {class: 'card card-enlace', href: '#fire'},
-    h('div', {class: 'card-cab'}, h('h2', null, 'Libertad financiera'), icono('chevron', 'chev')),
+    h('div', {class: 'card-cab'}, h('h2', null, 'Libertad financiera', botonInfo('fire')), icono('chevron', 'chev')),
     h('div', {class: 'fila-sep'},
       h('span', {class: 'num-m'}, pct0.format(f.progreso)),
       h('span', {class: 'sub'}, 'de ' + eur0.format(f.objetivo))),
