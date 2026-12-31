@@ -925,3 +925,72 @@ function tarjetaAnual() {
     h('div', {class: 'card-cab'}, h('h2', null, '🎉 Tu ' + anio + ' en resumen'), icono('chevron', 'chev')),
     h('span', {class: 'sub'}, (r.ahorro >= 0 ? 'Has ahorrado ' : 'Has gastado de más ') + eur0.format(Math.abs(r.ahorro)) + (r.invertido ? ' e invertido ' + eur0.format(r.invertido) : '') + '. Tócalo para verlo entero.'));
 }
+
+/* ───────── Nóminas: entrada única en Inicio ───────── */
+
+function filaNominas() {
+  const mes = hoy().slice(0, 7);
+  const nom = state.ingresos.find((i) => i.mes === mes && esNomina(i));
+  const movido = sum(state.movimientos.filter((m) => m.mes_nomina === mes), (m) => m.importe);
+  const det = !nom ? '¿Has cobrado? Dime cuánto y te digo cómo repartirlo'
+    : movido > 0 ? 'Nómina de ' + mesNombre(mes) + ': ' + eur2.format(nom.importe)
+    : 'Nómina de ' + mesNombre(mes) + ': ' + eur2.format(nom.importe) + ' · toca para repartirla';
+  return h('a', {class: 'aviso-fila', href: '#panel', onclick: (ev) => { ev.preventDefault(); abrirNominas(); }},
+    icono('billete'),
+    h('span', {class: 'fila-txt'}, h('span', null, 'Nóminas'), h('span', {class: 'e'}, det)),
+    icono('chevron', 'chev'));
+}
+
+function abrirNominas() {
+  const mes = hoy().slice(0, 7);
+  const nom = state.ingresos.find((i) => i.mes === mes && esNomina(i));
+  const hechos = state.movimientos.filter((m) => m.mes_nomina === mes);
+  // Ya apuntada pero sin repartir: directamente al reparto
+  if (nom && !hechos.length) return asistenteNomina(mes);
+  const dlg = document.getElementById('dialogo');
+  const form = document.getElementById('dialogo-form');
+  dlg.onclose = null;
+  const cab = (titulo, derecha) => h('div', {class: 'hoja-cab'},
+    h('button', {class: 'btn-txt', type: 'button', onclick: () => dlg.close()}, 'Cerrar'), h('h3', null, titulo), derecha || h('span'));
+  const verTodas = h('a', {class: 'btn-txt', href: '#nominas', onclick: () => dlg.close()}, 'Ver todas las nóminas y transferencias');
+  if (nom) {
+    // Ya repartida: resumen de lo que se hizo
+    form.replaceChildren(
+      h('div', {class: 'asa', 'aria-hidden': 'true'}), cab('Nóminas'),
+      ilustracion('ok'),
+      h('p', {class: 'hoja-texto'}, 'La nómina de ' + mesNombre(mes) + ' (', h('b', null, eur2.format(nom.importe)), ') ya está repartida:'),
+      h('div', {class: 'reparto-res'}, ...hechos.map((m) => h('div', {class: 'fila'},
+        h('span', {class: 'fila-txt'}, h('span', null, m.destino), h('span', {class: 'e'}, fechaLarga(m.fecha))),
+        h('span', {class: 'fila-imp ok'}, eur2.format(m.importe))))),
+      verTodas);
+    form.onsubmit = (ev) => ev.preventDefault();
+    return abrirHoja();
+  }
+  // Sin nómina este mes: preguntar cuánto
+  const importe = h('input', {type: 'number', name: 'importe', step: '0.01', min: '0.01', inputmode: 'decimal', required: true, placeholder: 'Ej. 1300,00'});
+  const cuenta = cuentaPorDefecto();
+  const sumar = state.saldos.some((r) => r.grupo === 'Liquidez')
+    ? h('label', {class: 'chk'}, h('input', {type: 'checkbox', name: 'sumar', checked: true}), 'Sumarla a ' + cuenta + ' (desmárcalo si ya has puesto el saldo con la nómina)') : null;
+  form.replaceChildren(
+    h('div', {class: 'asa', 'aria-hidden': 'true'}), cab('Nóminas'),
+    ilustracion('nomina'),
+    h('label', {class: 'f'}, '¿Cuánto has cobrado en ' + mesNombre(mes) + '?', importe),
+    sumar,
+    h('button', {class: 'btn pri ancho', type: 'submit'}, 'Ver cómo repartirla'),
+    verTodas);
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    if (!form.reportValidity()) return;
+    const imp = coerce({t: 'money'}, importe.value);
+    if (!(imp > 0)) return;
+    state.ingresos.push({id: newId(), mes, concepto: 'Nómina', importe: imp, cerrada: false, fecha: hoy()});
+    const c = form.elements.sumar && form.elements.sumar.checked && buscarCuenta(cuenta);
+    if (c) { c.saldo = round2(c.saldo + imp); fotoSaldos(hoy()); }
+    save();
+    dlg.close();
+    render();
+    setTimeout(() => asistenteNomina(mes), 350);
+  };
+  abrirHoja();
+  setTimeout(() => importe.focus(), 300);
+}

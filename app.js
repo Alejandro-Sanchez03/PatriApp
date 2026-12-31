@@ -524,24 +524,8 @@ function vistaPanel() {
   // Ahorro del último mes con nómina
   out.push(tarjetaAhorro());
 
-  // Nómina
-  const pendienteNomina = rep ? sum(rep.rows.filter((x) => !x.otra), (x) => x.pendiente) : 0;
-  if (rep && !rep.cerrada && pendienteNomina > 0) {
-    const c = st.config;
-    out.push(h('section', {class: 'card'},
-      h('div', {class: 'card-cab'}, h('h2', null, 'Reparte la nómina de ' + mesNombre(rep.nomina)), h('a', {class: 'btn-txt', href: '#nominas'}, 'Ver')),
-      h('p', {class: 'note'}, 'Deja ' + eur0.format(mg.previsto + c.margen) + ' en la cuenta corriente y mueve el resto:'),
-      h('ul', {class: 'lista'}, rep.rows.filter((x) => !x.otra).map((x, i) => h('li', {class: 'fila'},
-        avatarGrupo(i === 0 ? 'Cuenta remunerada' : 'Inversión'),
-        h('span', {class: 'fila-txt'}, h('span', null, x.destino), h('span', {class: 'e ' + (x.pendiente > 0 ? '' : 'ok')}, x.pendiente > 0 ? 'Pendiente ' + eur2.format(x.pendiente) : 'Hecho')),
-        h('span', {class: 'fila-imp'}, eur2.format(x.importe))))),
-      h('button', {class: 'btn pri ancho', type: 'button', onclick: () => asistenteNomina(rep.nomina)}, 'Ver cuánto mover y apuntarlo'),
-      h('button', {class: 'btn-txt', type: 'button', onclick: () => editRow('movimientos', null, {fecha: hoy(), mes_nomina: rep.nomina, destino: destinos()[0]})}, 'Apuntar otra transferencia a mano')));
-  } else if (rep) {
-    out.push(h('a', {class: 'aviso-fila', href: '#nominas'}, icono('check', 'ok'), 'Nómina de ' + mesNombre(rep.nomina) + ' repartida', icono('chevron', 'chev')));
-  } else if (st.saldos.length) {
-    out.push(h('a', {class: 'aviso-fila', href: '#nominas'}, icono('documento'), 'Apunta tu nómina para saber cuánto ahorrar', icono('chevron', 'chev')));
-  }
+  // Nóminas: una sola entrada; al tocarla pregunta cuánto has cobrado y te dice cómo repartirlo
+  out.push(filaNominas());
 
   // Distribución
   if (st.saldos.length) {
