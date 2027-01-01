@@ -102,3 +102,32 @@ dialog h3 + .hoja-texto { margin-top: -4px; }
 .dia-gastos + .dia-gastos { margin-top: 10px; }
 .dia-cab { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 2px 2px; font-size: .78rem; font-weight: 650; letter-spacing: .02em; color: var(--muted); }
 .dia-cab span:last-child { font-variant-numeric: tabular-nums; }
+
+/* ── Hoja de nuevo gasto ── */
+.hoja-gasto .importe-grande { display: grid; justify-items: center; gap: 2px; margin: 10px 0 4px; }
+.hoja-gasto .importe-grande .lbl, .hoja-gasto .rapidos .lbl, .hoja-gasto .cats-wrap .lbl { font-size: .78rem; color: var(--muted); font-weight: 600; letter-spacing: .02em; }
+.hoja-gasto .importe-grande .caja { display: flex; align-items: baseline; justify-content: center; gap: 6px; width: 100%; }
+.hoja-gasto .importe-grande input { width: 100%; max-width: 210px; text-align: center; font-size: 2.6rem; font-weight: 750; letter-spacing: -.03em; background: none !important; border: 0 !important; border-bottom: 2px solid var(--line-2, var(--line)) !important; border-radius: 0 !important; padding: 4px 0 !important; color: var(--fg); font-variant-numeric: tabular-nums; }
+.hoja-gasto .importe-grande input:focus { outline: none; border-bottom-color: var(--accent) !important; }
+.hoja-gasto .importe-grande .eur { font-size: 1.6rem; font-weight: 650; color: var(--muted); }
+.hoja-gasto .rapidos { display: grid; gap: 6px; margin: 8px 0 4px; }
+.chips-rapidos { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.chips-rapidos::-webkit-scrollbar { display: none; }
+.chip-rapido { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; border: 1px solid var(--line-2, var(--line)); background: color-mix(in srgb, var(--fg) 4%, var(--panel)); color: var(--fg); font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; }
+.chip-rapido:active { transform: scale(.96); }
+.chip-rapido .avatar-gasto { width: 30px; height: 30px; border-radius: 50%; }
+.chip-rapido .avatar-gasto .emoji { font-size: 1rem; }
+.chip-rapido .avatar-gasto .logo-marca { padding: 4px; }
+.hoja-gasto .fila-concepto { display: flex; align-items: center; gap: 10px; }
+.hoja-gasto .fila-concepto input { flex: 1; min-width: 0; }
+.hoja-gasto .vista-marca .avatar-gasto { width: 44px; height: 44px; border-radius: 14px; }
+.hoja-gasto .cats-wrap { grid-column: 1 / -1; display: grid; gap: 6px; }
+.rejilla-cats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cat-boton { display: grid; justify-items: center; gap: 4px; padding: 10px 4px 8px; border-radius: 16px; border: 1px solid var(--line); background: color-mix(in srgb, var(--fg) 3%, var(--panel)); color: var(--fg); font: inherit; cursor: pointer; min-width: 0; }
+.cat-boton .emoji { font-size: 1.5rem; line-height: 1; }
+.cat-boton .nombre { font-size: .7rem; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.cat-boton.activo { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+.cat-boton.activo .nombre { color: var(--fg); }
+.cat-boton:active { transform: scale(.95); }
+.hoja-gasto .concepto-con-logo, .hoja-gasto label.f:has(#f-categoria) { grid-column: 1 / -1; }
+.hoja-gasto.devuelven .importe-grande input { color: var(--ok, var(--accent)); }

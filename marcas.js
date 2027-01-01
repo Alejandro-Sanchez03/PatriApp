@@ -97,3 +97,85 @@ function avatarGasto(g) {
   }
   return caja;
 }
+
+/* ───────── Hoja de nuevo gasto: importe grande, tiendas frecuentes y categorías con emoticonos ───────── */
+
+/* Lo que más apuntas (últimos 120 días): concepto y categoría, agrupado por tienda si se reconoce. */
+function gastosFrecuentes(n) {
+  const desde = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);
+  const cuenta = new Map();
+  for (const g of state.gastos) {
+    if (!(g.importe > 0) || String(g.fecha) < desde) continue;
+    const m = marcaDe(g.concepto);
+    const clave = m ? m.nombre : String(g.concepto).trim().toLowerCase();
+    const x = cuenta.get(clave) || {n: 0, concepto: m ? m.nombre : g.concepto, categoria: g.categoria, fecha: ''};
+    x.n++;
+    if (g.fecha >= x.fecha) { x.fecha = g.fecha; x.categoria = g.categoria; }
+    cuenta.set(clave, x);
+  }
+  return [...cuenta.values()].filter((x) => x.n >= 2).sort((a, b) => b.n - a.n || (a.fecha < b.fecha ? 1 : -1)).slice(0, n);
+}
+
+/* Categoría que sueles poner para esa tienda. */
+function categoriaHabitual(concepto) {
+  const m = marcaDe(concepto);
+  const clave = m ? m.nombre : String(concepto).trim().toLowerCase();
+  if (!clave) return '';
+  const previos = state.gastos.filter((g) => g.importe > 0 && (m ? (marcaDe(g.concepto) || {}).nombre === m.nombre : String(g.concepto).trim().toLowerCase() === clave));
+  previos.sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
+  return previos.length ? previos[0].categoria : '';
+}
+
+function mejorarHojaGasto(form, editando) {
+  const imp = form.querySelector('#f-importe');
+  const con = form.querySelector('#f-concepto');
+  const cat = form.querySelector('#f-categoria');
+  if (!imp || !con || !cat) return;
+  form.classList.add('hoja-gasto');
+  // 1) Importe grande, arriba del todo
+  const lblImp = imp.closest('label');
+  const grande = h('div', {class: 'importe-grande'}, h('span', {class: 'lbl'}, lblImp.firstChild.textContent), h('div', {class: 'caja'}, imp, h('span', {class: 'eur'}, '€')));
+  imp.placeholder = '0,00';
+  const selector = form.querySelector('.segmentos');
+  (selector || form.querySelector('.form')).after(grande);
+  lblImp.remove();
+  // 2) Concepto con el logo o emoticono en vivo
+  const lblCon = con.closest('label');
+  const vista = h('span', {class: 'vista-marca'});
+  const pintarVista = () => vista.replaceChildren(avatarGasto({concepto: con.value, categoria: cat.value}));
+  lblCon.classList.add('concepto-con-logo');
+  lblCon.append(h('div', {class: 'fila-concepto'}, vista, con));
+  // 3) Tiendas frecuentes
+  const frecuentes = editando ? [] : gastosFrecuentes(8);
+  let catAMano = editando;
+  const rapidos = frecuentes.length ? h('div', {class: 'rapidos'}, h('span', {class: 'lbl'}, 'Lo de siempre'),
+    h('div', {class: 'chips-rapidos'}, frecuentes.map((x) => h('button', {class: 'chip-rapido', type: 'button', onclick: () => {
+      con.value = x.concepto; cat.value = x.categoria; catAMano = true;
+      con.dispatchEvent(new Event('input')); pintarCats(); pintarVista();
+      if (!imp.value) imp.focus();
+    }}, avatarGasto({concepto: x.concepto, categoria: x.categoria}), h('span', null, x.concepto))))) : null;
+  if (rapidos) grande.after(rapidos);
+  // 4) Categorías con emoticonos (las más usadas primero)
+  const uso = new Map();
+  for (const g of state.gastos) if (g.categoria) uso.set(g.categoria, (uso.get(g.categoria) || 0) + 1);
+  const cats = categorias().sort((a, b) => (uso.get(b) || 0) - (uso.get(a) || 0)).slice(0, 12);
+  const rejilla = h('div', {class: 'rejilla-cats'});
+  const pintarCats = () => rejilla.replaceChildren(...cats.map((c) => h('button', {class: 'cat-boton' + (cat.value === c ? ' activo' : ''), type: 'button', onclick: () => {
+    cat.value = c; catAMano = true; pintarCats(); pintarVista();
+  }}, h('span', {class: 'emoji', 'aria-hidden': 'true'}, emojiCategoria(c)), h('span', {class: 'nombre'}, c))));
+  const lblCat = cat.closest('label');
+  if (cats.length) {
+    lblCat.before(h('div', {class: 'cats-wrap'}, h('span', {class: 'lbl'}, 'Categoría'), rejilla));
+    lblCat.firstChild.textContent = 'Otra categoría';
+  }
+  cat.addEventListener('input', () => { catAMano = true; pintarCats(); pintarVista(); });
+  // Al escribir la tienda, se pone la categoría de siempre si aún no la has elegido
+  con.addEventListener('input', () => {
+    if (!catAMano) { const c = categoriaHabitual(con.value); if (c) { cat.value = c; pintarCats(); } }
+    pintarVista();
+  });
+  // La fecha (casi siempre hoy) pasa debajo de la categoría
+  const fecha = form.querySelector('#f-fecha');
+  if (fecha) lblCat.after(fecha.closest('label'));
+  pintarCats(); pintarVista();
+}

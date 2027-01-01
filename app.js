@@ -725,8 +725,9 @@ function editRow(tabla, id, inicial) {
         const el = form.elements;
         nuevoIngresoExtra({fecha: el.fecha && el.fecha.value, concepto: el.concepto && el.concepto.value, importe: el.importe && el.importe.value}, fila ? fila.id : null);
       }}, 'Me dan dinero'));
-    const imp = form.querySelector('label.f:has(#f-importe)');
+    const imp = form.querySelector('.importe-grande .lbl') || form.querySelector('label.f:has(#f-importe)');
     if (imp && imp.firstChild) imp.firstChild.textContent = devuelven ? 'Importe que te devuelven' : 'Importe';
+    form.classList.toggle('devuelven', devuelven);
     const cta = form.querySelector('label.f:has(#f-cuenta)');
     if (cta && cta.firstChild) cta.firstChild.textContent = devuelven ? 'Vuelve a la cuenta' : 'Se paga desde';
     const ayuda = form.querySelector('.ayuda-devuelven');
@@ -749,6 +750,7 @@ function editRow(tabla, id, inicial) {
     sch.ayuda && tabla !== 'gastos' ? h('p', {class: 'note'}, sch.ayuda) : null,
     fila ? h('button', {class: 'btn pel ancho', type: 'button', onclick: () => borrar(tabla, id)}, 'Borrar') : null].filter(Boolean));
   pintarSelector();
+  if (tabla === 'gastos' && typeof mejorarHojaGasto === 'function') mejorarHojaGasto(form, !!fila);
   const concepto = tabla === 'gastos' && form.querySelector('#f-concepto');
   if (concepto) concepto.addEventListener('input', () => {
     if (elegidoAMano) return;
