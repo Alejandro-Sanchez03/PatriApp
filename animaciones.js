@@ -48,7 +48,7 @@ const EXPLICACIONES = {
   fire: ['meta', 'Libertad financiera (FIRE)', ['Es el dinero invertido que necesitas para vivir de sus rendimientos sin trabajar.', 'Con la regla del 4 %: si gastas 1.000 € al mes (12.000 € al año), necesitas unos 300.000 €. La barra muestra cuánto llevas.']],
   tasa: ['hucha', 'Tasa de ahorro', ['Qué parte de lo que entra cada mes consigues guardar: (ingresos − gastos) ÷ ingresos.', 'Por encima del 20 % es un buen ritmo; por encima del 40 %, excelente.']],
   devuelto: ['ok', 'Bizum y devoluciones', ['Dinero que te devuelven: la parte de una cena que pagaste tú, una devolución de una compra…', 'No resta de tus gastos (así sabes lo que pagaste de verdad), pero sí cuenta como dinero que entra.']],
-  nomina: ['nomina', 'El reparto de la nómina', ['Con cada nómina, en tu cuenta corriente se quedan los gastos del mes siguiente más un margen.', 'Lo que sobra se reparte entre tu cuenta remunerada y tu cartera. Los porcentajes se cambian en Ajustes → Reglas.']]
+  nomina: ['nomina', 'El reparto de la nómina', ['En tu cuenta corriente se quedan los gastos del mes siguiente más un margen (o dices tú cuánto quieres ahorrar).', 'Lo que sobra va primero a completar tu colchón en la cuenta remunerada; cuando ya cubre los meses que quieres, todo va a invertir. Se cambia en Ajustes → Reglas.']]
 };
 
 function explicar(clave) {

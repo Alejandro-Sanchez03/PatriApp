@@ -355,6 +355,30 @@ function calcColchon(st, mesGastos) {
   return {gastoMes, actual, objetivo, meses: gastoMes ? actual / gastoMes : 0, falta: Math.max(0, objetivo - actual)};
 }
 
+/* Cómo se parte lo que sobra entre la cuenta remunerada (colchón) y la cartera.
+ * modo «colchon» (por defecto): primero se completa el colchón hasta sus meses objetivo; cuando está cubierto, todo a la cartera.
+ * modo «fijo»: siempre pctTR a la cuenta remunerada. Siempre en decenas. */
+function partirSobra(st, sobra, gastoMes) {
+  const c = st.config;
+  sobra = Math.max(0, sobra);
+  let tr, motivo;
+  if (c.modoReparto === 'fijo') {
+    tr = Math.round(sobra * c.pctTR / 10) * 10;
+    motivo = Math.round(c.pctTR * 100) + ' % fijo a la cuenta remunerada';
+  } else {
+    const actual = sum(st.saldos.filter((r) => r.grupo === 'Fondo de emergencia' || r.grupo === 'Cuenta remunerada'), (r) => r.saldo);
+    const objetivo = (gastoMes || 0) * c.mesesColchon;
+    const falta = Math.max(0, objetivo - actual);
+    tr = Math.min(Math.floor(sobra / 10) * 10, Math.ceil(falta / 10) * 10);
+    const meses = gastoMes ? actual / gastoMes : 0;
+    motivo = !gastoMes ? 'Sin gasto previsto: todo a la cartera'
+      : falta > 0 ? 'Tu colchón cubre ' + meses.toLocaleString('es-ES', {maximumFractionDigits: 1}) + ' de ' + c.mesesColchon + ' meses: primero se completa'
+      : 'Tu colchón ya cubre ' + meses.toLocaleString('es-ES', {maximumFractionDigits: 1}) + ' meses: todo a invertir';
+  }
+  const idx = Math.max(0, Math.floor((sobra - tr) / 10) * 10);
+  return {tr, idx, motivo};
+}
+
 /* Reparto de la última nómina: en la cuenta corriente se quedan los gastos previstos + margen;
  * lo que sobra va pctTR a la cuenta remunerada y el resto a la cartera, en decenas. */
 function calcReparto(st, mesGastos) {
@@ -367,8 +391,7 @@ function calcReparto(st, mesGastos) {
   const corrienteHoy = sum(st.saldos.filter((r) => r.grupo === 'Liquidez'), (r) => r.saldo);
   const corriente = corrienteHoy + movido;
   const sobra = Math.max(0, corriente - mesGastos.previsto - c.margen);
-  const tr = Math.round(sobra * c.pctTR / 10) * 10;
-  const idx = Math.floor((sobra - tr) / 10) * 10;
+  const {tr, idx} = partirSobra(st, sobra, mesGastos.previsto);
   const fila = (destino, importe, h) => ({destino, importe, hecho: h, pendiente: Math.max(0, importe - h)});
   const cerrada = st.ingresos.some((r) => r.mes === nomina && esNomina(r) && r.cerrada);
   const [d1, d2] = destinos();
@@ -1219,7 +1242,11 @@ function vistaReglas() {
     h('div', {class: 'row'},
       f('nombre', 'Tu nombre', {type: 'text', autocomplete: 'off'}),
       f('margen', 'Margen en la cuenta corriente (€)', {type: 'number', step: '1', inputmode: 'decimal'}),
-      h('label', {class: 'f', for: 'c-pctTR'}, '% de lo que sobra a la cuenta remunerada',
+      h('label', {class: 'f', for: 'c-modoReparto'}, 'Cómo repartir lo que sobra de la nómina',
+        h('select', {id: 'c-modoReparto', name: 'modoReparto'},
+          h('option', {value: 'colchon', selected: c.modoReparto !== 'fijo'}, 'Primero el colchón, luego todo a invertir'),
+          h('option', {value: 'fijo', selected: c.modoReparto === 'fijo'}, 'Porcentaje fijo a la cuenta remunerada'))),
+      h('label', {class: 'f', for: 'c-pctTR'}, '% fijo a la cuenta remunerada (solo con «Porcentaje fijo»)',
         h('input', {id: 'c-pctTR', name: 'pctTR', type: 'number', step: '1', min: '0', max: '100', value: String(Math.round(c.pctTR * 100))})),
       f('interesTR', 'Interés de la cuenta remunerada (% TAE)', {type: 'number', step: '0.01', min: '0', inputmode: 'decimal'}),
       f('mesesColchon', 'Meses de colchón objetivo', {type: 'number', step: '1', min: '0'}),
@@ -1234,6 +1261,7 @@ function vistaReglas() {
       nombre: e.nombre.value.trim(),
       margen: Number(e.margen.value) || 0,
       pctTR: Math.min(100, Math.max(0, Number(e.pctTR.value) || 0)) / 100,
+      modoReparto: e.modoReparto.value === 'fijo' ? 'fijo' : 'colchon',
       interesTR: Math.max(0, Number(String(e.interesTR.value).replace(',', '.')) || 0),
       mesesColchon: Number(e.mesesColchon.value) || 0,
       cuotaCoche: Number(e.cuotaCoche.value) || 0,

@@ -507,3 +507,5 @@ input.pin { letter-spacing: .6em; text-align: center; font-size: 1.6rem; font-we
 .card.anual { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 18%, var(--panel)), var(--panel)); }
 
 .reparto-res .fila-txt > span:first-child, .reparto-res .fila-txt .e { white-space: normal; }
+
+.reparto-res .motivo { margin: 0; padding: 8px 0 10px; font-size: .8rem; color: var(--muted); border-top: 1px solid var(--line); }

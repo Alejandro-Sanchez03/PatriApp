@@ -792,11 +792,11 @@ function repartoCon(st, nomina, previsto) {
   const movido = sum(st.movimientos.filter((m) => m.mes_nomina === nomina), (m) => m.importe);
   const corriente = sum(st.saldos.filter((r) => r.grupo === 'Liquidez'), (r) => r.saldo) + movido;
   const sobra = Math.max(0, corriente - previsto - c.margen);
-  const tr = Math.round(sobra * c.pctTR / 10) * 10;
-  const idx = Math.max(0, Math.floor((sobra - tr) / 10) * 10);
-  return {corriente, sobra, tr, idx, queda: corriente - tr - idx, movido};
+  const {tr, idx, motivo} = partirSobra(st, sobra, previsto);
+  return {corriente, sobra, tr, idx, queda: corriente - tr - idx, movido, motivo};
 }
 
+let modoAsistente = 'gastos';
 function asistenteNomina(nomina) {
   nomina = nomina || ultimaNomina(state);
   if (!nomina) return toast('Primero apunta tu nómina');
@@ -806,44 +806,68 @@ function asistenteNomina(nomina) {
   const importe = sum(state.ingresos.filter((i) => i.mes === nomina && esNomina(i)), (i) => i.importe);
   const prev = gastoPrevistoTrasNomina(state, nomina);
   const [dTR, dInv] = destinos();
-  const gasto = h('input', {type: 'number', name: 'gasto', step: '1', inputmode: 'decimal', value: prev.valor ? String(Math.round(prev.valor)) : '', required: true, placeholder: 'Ej. 1000'});
+  const corriente = repartoCon(state, nomina, 0).corriente;
+  const gasto = h('input', {type: 'number', name: 'gasto', step: '1', inputmode: 'decimal', value: prev.valor ? String(Math.round(prev.valor)) : '', placeholder: 'Ej. 1000'});
+  const ahorro = h('input', {type: 'number', name: 'ahorro', step: '10', min: '0', inputmode: 'decimal', placeholder: 'Ej. 400'});
   const res = h('div', {class: 'reparto-res'});
+  const nota = h('p', {class: 'note'});
+  const bloque = h('div');
   let r = null;
+  const fila = (ico, color, titulo, detalle, valor, clase) => h('div', {class: 'fila'},
+    h('span', {class: 'avatar sm', style: '--c:' + color}, icono(ico)),
+    h('span', {class: 'fila-txt'}, h('span', null, titulo), detalle ? h('span', {class: 'e'}, detalle) : null),
+    h('span', {class: 'fila-imp ' + (clase || '')}, valor));
   const pintar = () => {
-    const g = coerce({t: 'money'}, gasto.value);
-    r = repartoCon(state, nomina, g);
-    const fila = (ico, color, titulo, detalle, valor, clase) => h('div', {class: 'fila'},
-      h('span', {class: 'avatar sm', style: '--c:' + color}, icono(ico)),
-      h('span', {class: 'fila-txt'}, h('span', null, titulo), detalle ? h('span', {class: 'e'}, detalle) : null),
-      h('span', {class: 'fila-imp ' + (clase || '')}, valor));
-    res.replaceChildren(...[
-      fila('banco', '#94a3b8', 'Se queda en tu cuenta', 'Gastos de ' + mesNombre(prev.mes) + ' + ' + eur0.format(state.config.margen) + ' de margen', eur2.format(r.queda)),
-      r.sobra > 0
-        ? [fila('hucha', '#22d3ee', 'Mueve a ' + dTR, pct0.format(state.config.pctTR) + ' de lo que sobra', eur0.format(r.tr), 'ok'),
-          fila('inversion', '#76e78e', 'Mueve a ' + dInv, pct0.format(1 - state.config.pctTR) + ' de lo que sobra', eur0.format(r.idx), 'ok')]
-        : h('p', {class: 'empty'}, 'Este mes no te sobra para ahorrar o invertir: déjalo todo en la cuenta.')].flat());
+    if (modoAsistente === 'ahorro') {
+      const x = Math.max(0, Math.min(coerce({t: 'money'}, ahorro.value) || 0, corriente));
+      const p = partirSobra(state, x, prev.valor);
+      r = {corriente, tr: p.tr, idx: p.idx, queda: corriente - p.tr - p.idx, motivo: p.motivo};
+      const paraGastar = r.queda - state.config.margen;
+      nota.replaceChildren(!x ? 'Escribe cuánto quieres ahorrar este mes.'
+        : prev.valor && paraGastar < prev.valor ? '⚠️ Te quedarían ' + eur0.format(paraGastar) + ' para ' + mesNombre(prev.mes) + ' (más el margen), menos de los ' + eur0.format(prev.valor) + ' que sueles gastar.'
+        : 'Te quedan ' + eur0.format(paraGastar) + ' para gastar en ' + mesNombre(prev.mes) + ', más ' + eur0.format(state.config.margen) + ' de margen.');
+    } else {
+      r = repartoCon(state, nomina, coerce({t: 'money'}, gasto.value) || 0);
+      nota.replaceChildren(prev.origen ? 'Te propongo ' + eur0.format(prev.valor) + ' según ' + prev.origen + '. Cámbialo si este mes será distinto (por ejemplo, más o menos noches de apartamento).' : 'Pon lo que calculas gastar ese mes.');
+    }
+    const filas = [fila('banco', '#94a3b8', 'Se queda en tu cuenta', modoAsistente === 'ahorro' ? 'Para tus gastos y el margen' : 'Gastos de ' + mesNombre(prev.mes) + ' + ' + eur0.format(state.config.margen) + ' de margen', eur2.format(r.queda))];
+    if (r.tr > 0) filas.push(fila('hucha', '#22d3ee', 'Mueve a ' + dTR, 'Para tu colchón', eur0.format(r.tr), 'ok'));
+    if (r.idx > 0) filas.push(fila('inversion', '#76e78e', 'Mueve a ' + dInv, 'Para invertir', eur0.format(r.idx), 'ok'));
+    if (r.tr + r.idx > 0) filas.push(h('p', {class: 'motivo'}, r.motivo));
+    else filas.push(h('p', {class: 'empty'}, modoAsistente === 'ahorro' ? 'Nada que mover todavía.' : 'Este mes no te sobra para ahorrar o invertir: déjalo todo en la cuenta.'));
+    res.replaceChildren(...filas);
     boton.disabled = !(r.tr + r.idx > 0);
   };
   const boton = h('button', {class: 'btn pri ancho', type: 'submit'}, 'Ya lo he movido: apuntarlo');
   gasto.addEventListener('input', pintar);
+  ahorro.addEventListener('input', pintar);
+  const seg = (k, t) => h('button', {class: 'seg' + (modoAsistente === k ? ' activo' : ''), type: 'button', onclick: (ev) => {
+    modoAsistente = k;
+    ev.currentTarget.parentNode.querySelectorAll('.seg').forEach((b) => b.classList.toggle('activo', b === ev.currentTarget));
+    montar();
+  }}, t);
+  const montar = () => {
+    bloque.replaceChildren(modoAsistente === 'ahorro'
+      ? h('label', {class: 'f'}, '¿Cuánto quieres ahorrar este mes?', ahorro)
+      : h('label', {class: 'f'}, '¿Cuánto vas a gastar en ' + mesNombre(prev.mes) + '?', gasto));
+    pintar();
+  };
   form.replaceChildren(
     h('div', {class: 'asa', 'aria-hidden': 'true'}),
     h('div', {class: 'hoja-cab'},
       h('button', {class: 'btn-txt', type: 'button', onclick: () => dlg.close()}, 'Luego'),
       h('h3', null, 'Reparte tu nómina', botonInfo('nomina')),
       h('span')),
-    h('p', {class: 'hoja-texto'}, 'Nómina de ' + mesNombre(nomina) + ': ', h('b', null, eur2.format(importe)), '. En tu cuenta corriente hay ', h('b', null, eur2.format(repartoCon(state, nomina, 0).corriente)), '.'),
-    h('label', {class: 'f'}, '¿Cuánto vas a gastar en ' + mesNombre(prev.mes) + '?', gasto),
-    prev.origen ? h('p', {class: 'note'}, 'Te propongo ' + eur0.format(prev.valor) + ' según ' + prev.origen + '. Cámbialo si este mes será distinto (por ejemplo, más o menos noches de apartamento).') : h('p', {class: 'note'}, 'Pon lo que calculas gastar ese mes.'),
-    res,
-    boton,
+    h('p', {class: 'hoja-texto'}, 'Nómina de ' + mesNombre(nomina) + ': ', h('b', null, eur2.format(importe)), '. En tu cuenta corriente hay ', h('b', null, eur2.format(corriente)), '.'),
+    h('div', {class: 'segmentos', style: 'grid-template-columns:1fr 1fr'}, seg('gastos', 'Según mis gastos'), seg('ahorro', 'Quiero ahorrar…')),
+    bloque, nota, res, boton,
     h('p', {class: 'note'}, 'Haz las transferencias desde tu banco y pulsa el botón: se apuntan y se mueve el dinero en tus saldos.'));
   form.onsubmit = (ev) => {
     ev.preventDefault();
-    if (!form.reportValidity() || !r) return;
+    if (!r || !(r.tr + r.idx > 0)) return;
     const g = coerce({t: 'money'}, gasto.value);
     // Si no había presupuesto del mes siguiente, se guarda lo que has dicho para que el resto de la app cuadre
-    if (!calcGastosMes(state, prev.mes).previsto && g > 0) state.presupuesto.push({id: newId(), mes: prev.mes, concepto: 'Gastos del mes', cantidad: 1, unidad: 'mes', precio: g, pendiente: false});
+    if (modoAsistente === 'gastos' && !calcGastosMes(state, prev.mes).previsto && g > 0) state.presupuesto.push({id: newId(), mes: prev.mes, concepto: 'Gastos del mes', cantidad: 1, unidad: 'mes', precio: g, pendiente: false});
     for (const [destino, imp] of [[dTR, r.tr], [dInv, r.idx]]) {
       if (!(imp > 0)) continue;
       const m = {id: newId(), fecha: hoy(), mes_nomina: nomina, destino, importe: imp};
@@ -853,10 +877,10 @@ function asistenteNomina(nomina) {
     save();
     dlg.close();
     render();
-    toast('Apuntado: ' + eur0.format(r.tr) + ' a ' + dTR + ' y ' + eur0.format(r.idx) + ' a ' + dInv);
+    toast('Apuntado: ' + [r.tr > 0 ? eur0.format(r.tr) + ' a ' + dTR : '', r.idx > 0 ? eur0.format(r.idx) + ' a ' + dInv : ''].filter(Boolean).join(' y '));
     celebrar();
   };
-  pintar();
+  montar();
   abrirHoja();
 }
 
