@@ -75,6 +75,8 @@ function estiloCategoria(nombre) {
 }
 function avatarCategoria(nombre) {
   const e = estiloCategoria(nombre);
+  // Emoticono de la categoría (marcas.js); si no está cargado, el icono de línea
+  if (typeof emojiCategoria === 'function') return h('span', {class: 'avatar avatar-emoji', style: '--c:' + e.color}, h('span', {class: 'emoji', 'aria-hidden': 'true'}, emojiCategoria(nombre)));
   return h('span', {class: 'avatar', style: '--c:' + e.color}, icono(e.ico));
 }
 

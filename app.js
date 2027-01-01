@@ -858,9 +858,10 @@ const etiquetaDevuelto = (g) => (esBizumRecibido(g.concepto) || esBizumRecibido(
 
 /* Fila de un gasto en una lista. */
 function filaGasto(g, conMes) {
-  return h('li', null, h('button', {class: 'fila', type: 'button', onclick: () => editRow('gastos', g.id)},
-    avatarCategoria(g.categoria),
-    h('span', {class: 'fila-txt'}, h('span', null, g.concepto), h('span', {class: 'e'}, g.categoria + ' · ' + (conMes ? fechaLarga(g.fecha) : fechaCorta(g.fecha)))),
+  const otraCuenta = g.cuenta && g.cuenta !== SIN_CUENTA && g.cuenta !== cuentaPorDefecto() ? ' · ' + g.cuenta : '';
+  return h('li', {class: 'gasto'}, h('button', {class: 'fila', type: 'button', onclick: () => editRow('gastos', g.id)},
+    avatarGasto(g),
+    h('span', {class: 'fila-txt'}, h('span', null, g.concepto), h('span', {class: 'e'}, g.categoria + (conMes ? ' · ' + fechaLarga(g.fecha) : '') + otraCuenta)),
     h('span', {class: 'fila-imp ' + (g.importe < 0 ? 'ok' : '')}, h('span', null, (g.importe < 0 ? '+' : '−') + eur2.format(Math.abs(g.importe))), g.importe < 0 ? h('span', {class: 'e ok'}, etiquetaDevuelto(g)) : null)));
 }
 
@@ -869,6 +870,15 @@ function mesesDisponibles() {
   state.gastos.forEach((g) => g.fecha && set.add(String(g.fecha).slice(0, 7)));
   state.presupuesto.forEach((p) => p.mes && set.add(p.mes));
   return [...set].sort();
+}
+/* «Hoy», «Ayer» o «Lunes 28». */
+function nombreDia(f) {
+  const d = new Date(f + 'T12:00:00');
+  const dif = Math.round((new Date(hoy() + 'T12:00:00') - d) / 864e5);
+  if (dif === 0) return 'Hoy';
+  if (dif === 1) return 'Ayer';
+  const dia = d.toLocaleDateString('es-ES', {weekday: 'long'});
+  return dia.charAt(0).toUpperCase() + dia.slice(1) + ' ' + d.getDate() + (dif > 6 ? ' ' + d.toLocaleDateString('es-ES', {month: 'short'}).replace('.', '') : '');
 }
 const mesLargo = (ym) => { const n = mesNombre(ym); return n.charAt(0).toUpperCase() + n.slice(1) + ' ' + ym.slice(0, 4); };
 
@@ -953,7 +963,20 @@ function vistaGastos() {
       titulo.textContent = 'Movimientos · ' + lista.length;
       vacio = filtroCategoria ? ['buscar', 'Nada en esta categoría', 'Este mes no hay movimientos de este tipo.'] : ['ticket', 'Aún no hay gastos en ' + mesNombre(sel), 'Pulsa + para apuntar uno, o importa los movimientos de tu banco.'];
     }
-    contenedor.replaceChildren(lista.length ? h('ul', {class: 'lista'}, lista.slice(0, 200).map((g) => filaGasto(g, !!q))) : window.vacio(...vacio));
+    if (!lista.length) return contenedor.replaceChildren(window.vacio(...vacio));
+    if (q) return contenedor.replaceChildren(h('ul', {class: 'lista lista-gastos'}, lista.slice(0, 200).map((g) => filaGasto(g, true))));
+    // Agrupados por día, del más reciente al más antiguo, con lo gastado ese día
+    const dias = new Map();
+    for (const g of lista.slice().sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0)).slice(0, 300)) {
+      if (!dias.has(g.fecha)) dias.set(g.fecha, []);
+      dias.get(g.fecha).push(g);
+    }
+    contenedor.replaceChildren(...[...dias].map(([f, gs]) => {
+      const gastado = sum(gs.filter((g) => g.importe > 0), (g) => g.importe);
+      return h('div', {class: 'dia-gastos'},
+        h('div', {class: 'dia-cab'}, h('span', null, nombreDia(f)), gastado ? h('span', null, '−' + eur2.format(gastado)) : null),
+        h('ul', {class: 'lista lista-gastos'}, gs.map((g) => filaGasto(g, false))));
+    }));
   };
   const buscador = h('input', {type: 'search', class: 'buscador', placeholder: 'Buscar en todos los meses', value: busquedaGastos, 'aria-label': 'Buscar gastos', autocomplete: 'off'});
   buscador.addEventListener('input', () => { busquedaGastos = buscador.value; pintarMovs(); });
@@ -1270,6 +1293,7 @@ function vistaReglas() {
       f('mesesColchon', 'Meses de colchón objetivo', {type: 'number', step: '1', min: '0'}),
       f('cuotaCoche', 'Cuota mensual del coche (€, 0 = ninguna)', {type: 'number', step: '0.01', inputmode: 'decimal'})),
     h('label', {class: 'chk'}, h('input', {type: 'checkbox', name: 'preciosAuto', checked: c.preciosAuto}), 'Actualizar los precios de los fondos al abrir la app'),
+    h('label', {class: 'chk'}, h('input', {type: 'checkbox', name: 'logosMarcas', checked: c.logosMarcas !== false}), 'Logos de las marcas en los gastos (se descargan de Google: solo se envía el nombre de la tienda, nunca importes)'),
     h('button', {class: 'btn pri ancho', type: 'submit'}, 'Guardar'));
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
@@ -1284,7 +1308,8 @@ function vistaReglas() {
       interesTR: Math.max(0, Number(String(e.interesTR.value).replace(',', '.')) || 0),
       mesesColchon: Number(e.mesesColchon.value) || 0,
       cuotaCoche: Number(e.cuotaCoche.value) || 0,
-      preciosAuto: e.preciosAuto.checked
+      preciosAuto: e.preciosAuto.checked,
+      logosMarcas: e.logosMarcas.checked
     };
     save();
     toast('Guardado');

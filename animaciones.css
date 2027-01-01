@@ -84,3 +84,21 @@ dialog h3 + .hoja-texto { margin-top: -4px; }
   .ilustracion *, .vista.entra *, .tabs a.salta .ico, .fab, .toast { animation: none !important; }
   .ilustracion .dibuja { stroke-dashoffset: 0; }
 }
+
+/* ── Gastos: filas grandes con logo o emoticono, agrupadas por día ── */
+.avatar .emoji { font-size: 1.35rem; line-height: 1; }
+.avatar.sm .emoji { font-size: 1.05rem; }
+.mini-cat .avatar .emoji { font-size: .8rem; }
+.avatar-gasto { width: 48px; height: 48px; border-radius: 15px; position: relative; overflow: hidden; }
+.avatar-gasto .emoji { font-size: 1.55rem; }
+.avatar-gasto .logo-marca { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; padding: 8px; background: #fff; border-radius: inherit; opacity: 0; transition: opacity .25s; }
+.avatar-gasto.con-logo .logo-marca { opacity: 1; }
+.avatar-gasto.con-logo { box-shadow: 0 0 0 1px var(--line-2, var(--line)); }
+.lista-gastos .fila { padding: 12px 0; gap: 14px; }
+.lista-gastos .fila-txt > span:first-child { font-size: 1.04rem; }
+.lista-gastos .fila-txt .e { font-size: .82rem; }
+.lista-gastos .fila-imp { font-size: 1.06rem; }
+.lista-gastos > li + li::before { left: 62px !important; }
+.dia-gastos + .dia-gastos { margin-top: 10px; }
+.dia-cab { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 2px 2px; font-size: .78rem; font-weight: 650; letter-spacing: .02em; color: var(--muted); }
+.dia-cab span:last-child { font-variant-numeric: tabular-nums; }
