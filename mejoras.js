@@ -1032,3 +1032,47 @@ function abrirNominas() {
   abrirHoja();
   setTimeout(() => importe.focus(), 300);
 }
+
+/* ───────── Cuadrar con el banco ───────── */
+
+/* Al poner el saldo real de una cuenta del día a día, la diferencia con lo que esperaba la app
+   es dinero que no has apuntado: se ofrece apuntarlo (sin volver a tocar el saldo, que ya es el real). */
+function cuadrarConBanco(descuadres) {
+  const dlg = document.getElementById('dialogo');
+  const form = document.getElementById('dialogo-form');
+  dlg.onclose = null;
+  const pendientes = descuadres.slice();
+  const pintar = () => {
+    if (!pendientes.length) { dlg.close(); render(); return; }
+    const d = pendientes[0];
+    const dif = round2(d.real - d.esperado);
+    const falta = dif < 0;
+    const apuntar = () => {
+      if (falta) {
+        state.gastos.push({id: newId(), fecha: hoy(), concepto: 'Gastos sin apuntar', categoria: 'Otros', importe: -dif, cuenta: d.cuenta, descontado: '', creado: new Date().toISOString()});
+      } else {
+        state.ingresos.push({id: newId(), mes: hoy().slice(0, 7), concepto: 'Ingreso sin apuntar', importe: dif, cerrada: false, tipo: 'otro', fecha: hoy()});
+      }
+      save();
+      toast(falta ? 'Apuntado como gasto: ' + eur2.format(-dif) : 'Apuntado como ingreso: ' + eur2.format(dif));
+      pendientes.shift(); pintar();
+    };
+    form.replaceChildren(
+      h('div', {class: 'asa', 'aria-hidden': 'true'}),
+      h('div', {class: 'hoja-cab'}, h('span'), h('h3', null, 'Cuadre con el banco'), h('span')),
+      ilustracion(falta ? 'buscar' : 'hucha'),
+      h('div', {class: 'reparto-res'},
+        h('div', {class: 'fila'}, h('span', {class: 'fila-txt'}, h('span', null, 'Según tus apuntes'), h('span', {class: 'e'}, d.cuenta)), h('span', {class: 'fila-imp'}, eur2.format(d.esperado))),
+        h('div', {class: 'fila'}, h('span', {class: 'fila-txt'}, h('span', null, 'Según el banco')), h('span', {class: 'fila-imp'}, eur2.format(d.real))),
+        h('div', {class: 'fila'}, h('span', {class: 'fila-txt'}, h('span', null, falta ? 'Sin apuntar (gastos)' : 'Sin apuntar (entradas)')), h('span', {class: 'fila-imp ' + (falta ? 'bad' : 'ok')}, (falta ? '−' : '+') + eur2.format(Math.abs(dif))))),
+      h('p', {class: 'hoja-texto'}, falta
+        ? 'Hay ' + eur2.format(-dif) + ' que han salido de la cuenta y no están en tus gastos. Puedes apuntarlos para que tus resúmenes cuadren, o buscarlos en Gastos e importarlos del banco.'
+        : 'Hay ' + eur2.format(dif) + ' más de lo que esperaba la app: algún ingreso o devolución sin apuntar.'),
+      h('button', {class: 'btn pri ancho', type: 'button', onclick: apuntar}, falta ? 'Apuntar como gasto «Otros»' : 'Apuntar como ingreso'),
+      falta ? h('button', {class: 'btn ancho', type: 'button', onclick: () => { dlg.close(); location.hash = '#importar'; }}, 'Importar movimientos del banco') : null,
+      h('button', {class: 'btn-txt', type: 'button', onclick: () => { pendientes.shift(); pintar(); }}, 'Dejarlo así'));
+    form.onsubmit = (ev) => ev.preventDefault();
+  };
+  pintar();
+  abrirHoja();
+}

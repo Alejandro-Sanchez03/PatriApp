@@ -24,7 +24,8 @@ const TIPOS_FONDO = ['Renta variable', 'Renta fija'];
 const DEFAULT_CONFIG = {
   nombre: '',
   mesesColchon: 6,   // meses de gastos que debe cubrir el colchón
-  pctTR: 0.35,       // parte de lo que sobra que va a la cuenta remunerada
+  pctTR: 0.35,       // parte de lo que sobra que va a la cuenta remunerada (modo «fijo»)
+  pctTRCubierto: 0.2, // con el colchón cubierto, parte que sigue yendo a la cuenta remunerada; el resto, a invertir
   margen: 250,       // € que se quedan en la cuenta corriente además de los gastos previstos
   cuotaCoche: 0,     // € al mes de la cuota del coche (0 = no mostrar)
   interesTR: 0,      // % TAE de la cuenta remunerada (0 = no mostrar intereses)
@@ -167,6 +168,7 @@ function normalize(raw) {
   const s = emptyState();
   if (!raw || typeof raw !== 'object') return s;
   s.config = {...DEFAULT_CONFIG, ...(raw.config && typeof raw.config === 'object' ? raw.config : {})};
+  s.config.pctTRCubierto = s.config.pctTRCubierto == null ? 0.2 : Number(s.config.pctTRCubierto) || 0;
   for (const k of ['mesesColchon', 'pctTR', 'margen', 'cuotaCoche', 'interesTR', 'fireGasto', 'fireAporte', 'fireRent', 'fireTasa', 'fireEdad']) s.config[k] = Number(s.config[k]) || 0;
   s.config.nombre = String(s.config.nombre || '');
   s.config.preciosAuto = s.config.preciosAuto !== false;
@@ -369,11 +371,18 @@ function partirSobra(st, sobra, gastoMes) {
     const actual = sum(st.saldos.filter((r) => r.grupo === 'Fondo de emergencia' || r.grupo === 'Cuenta remunerada'), (r) => r.saldo);
     const objetivo = (gastoMes || 0) * c.mesesColchon;
     const falta = Math.max(0, objetivo - actual);
-    tr = Math.min(Math.floor(sobra / 10) * 10, Math.ceil(falta / 10) * 10);
     const meses = gastoMes ? actual / gastoMes : 0;
-    motivo = !gastoMes ? 'Sin gasto previsto: todo a la cartera'
-      : falta > 0 ? 'Tu colchón cubre ' + meses.toLocaleString('es-ES', {maximumFractionDigits: 1}) + ' de ' + c.mesesColchon + ' meses: primero se completa'
-      : 'Tu colchón ya cubre ' + meses.toLocaleString('es-ES', {maximumFractionDigits: 1}) + ' meses: todo a invertir';
+    const txtMeses = meses.toLocaleString('es-ES', {maximumFractionDigits: 1});
+    const pct = Math.round(c.pctTRCubierto * 100);
+    if (gastoMes && falta > 0) {
+      // Colchón incompleto: primero se rellena; si sobra más, el resto se reparte como con el colchón cubierto
+      const rellena = Math.min(Math.floor(sobra / 10) * 10, Math.ceil(falta / 10) * 10);
+      tr = rellena + Math.round((sobra - rellena) * c.pctTRCubierto / 10) * 10;
+      motivo = 'Tu colchón cubre ' + txtMeses + ' de ' + c.mesesColchon + ' meses: primero se completa';
+    } else {
+      tr = Math.round(sobra * c.pctTRCubierto / 10) * 10;
+      motivo = (gastoMes ? 'Tu colchón ya cubre ' + txtMeses + ' meses: ' : '') + pct + ' % a la cuenta remunerada y ' + (100 - pct) + ' % a invertir';
+    }
   }
   const idx = Math.max(0, Math.floor((sobra - tr) / 10) * 10);
   return {tr, idx, motivo};
@@ -984,8 +993,14 @@ function vistaSaldos() {
   };
   boton.addEventListener('click', () => {
     const ahora = new Date().toISOString();
+    const descuadres = [];
     for (const r of state.saldos) {
-      if (r.id in borradorSaldos) r.saldo = coerce({t: 'money'}, borradorSaldos[r.id]);
+      if (r.id in borradorSaldos) {
+        const nuevo = coerce({t: 'money'}, borradorSaldos[r.id]);
+        // En las cuentas del día a día, la diferencia con lo que esperaba la app es lo que no has apuntado
+        if (r.grupo === 'Liquidez' && Math.abs(nuevo - r.saldo) >= 1) descuadres.push({cuenta: r.cuenta, esperado: r.saldo, real: nuevo});
+        r.saldo = nuevo;
+      }
       r.actualizado = ahora;   // lo que escribes aquí es el saldo real: los gastos anteriores ya están incluidos
     }
     for (const k of Object.keys(borradorSaldos)) delete borradorSaldos[k];
@@ -993,6 +1008,7 @@ function vistaSaldos() {
     save();
     render();
     toast('Saldos guardados');
+    if (descuadres.length) setTimeout(() => cuadrarConBanco(descuadres), 400);
   });
   pintarBoton();
   const nueva = () => editRow('saldos', null, {grupo: 'Liquidez'});
@@ -1244,8 +1260,10 @@ function vistaReglas() {
       f('margen', 'Margen en la cuenta corriente (€)', {type: 'number', step: '1', inputmode: 'decimal'}),
       h('label', {class: 'f', for: 'c-modoReparto'}, 'Cómo repartir lo que sobra de la nómina',
         h('select', {id: 'c-modoReparto', name: 'modoReparto'},
-          h('option', {value: 'colchon', selected: c.modoReparto !== 'fijo'}, 'Primero el colchón, luego todo a invertir'),
+          h('option', {value: 'colchon', selected: c.modoReparto !== 'fijo'}, 'Primero el colchón; cubierto, sobre todo a invertir'),
           h('option', {value: 'fijo', selected: c.modoReparto === 'fijo'}, 'Porcentaje fijo a la cuenta remunerada'))),
+      h('label', {class: 'f', for: 'c-pctTRCubierto'}, '% a la cuenta remunerada con el colchón cubierto (el resto, a invertir)',
+        h('input', {id: 'c-pctTRCubierto', name: 'pctTRCubierto', type: 'number', step: '5', min: '0', max: '100', value: String(Math.round(c.pctTRCubierto * 100))})),
       h('label', {class: 'f', for: 'c-pctTR'}, '% fijo a la cuenta remunerada (solo con «Porcentaje fijo»)',
         h('input', {id: 'c-pctTR', name: 'pctTR', type: 'number', step: '1', min: '0', max: '100', value: String(Math.round(c.pctTR * 100))})),
       f('interesTR', 'Interés de la cuenta remunerada (% TAE)', {type: 'number', step: '0.01', min: '0', inputmode: 'decimal'}),
@@ -1262,6 +1280,7 @@ function vistaReglas() {
       margen: Number(e.margen.value) || 0,
       pctTR: Math.min(100, Math.max(0, Number(e.pctTR.value) || 0)) / 100,
       modoReparto: e.modoReparto.value === 'fijo' ? 'fijo' : 'colchon',
+      pctTRCubierto: Math.min(100, Math.max(0, Number(e.pctTRCubierto.value) || 0)) / 100,
       interesTR: Math.max(0, Number(String(e.interesTR.value).replace(',', '.')) || 0),
       mesesColchon: Number(e.mesesColchon.value) || 0,
       cuotaCoche: Number(e.cuotaCoche.value) || 0,
