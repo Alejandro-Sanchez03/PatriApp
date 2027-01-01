@@ -344,7 +344,7 @@ function vistaImportar() {
 /* Cuenta de saldos que representa el valor de los fondos. */
 function cuentaCartera() {
   const inv = state.saldos.filter((r) => r.grupo === 'Inversión');
-  return inv.find((r) => /^cartera indexada$/i.test(r.cuenta.trim())) || inv.find((r) => !/por invertir/i.test(r.cuenta)) || null;
+  return inv.find((r) => /^cartera indexada$/i.test(r.cuenta.trim())) || inv.find((r) => !/por invertir/i.test(r.cuenta) && !esTrading212(r)) || null;
 }
 function sincronizarSaldoCartera() {
   const c = cuentaCartera();

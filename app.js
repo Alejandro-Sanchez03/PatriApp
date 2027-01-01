@@ -1073,7 +1073,8 @@ function vistaInversion() {
   const res = calcResumen(st);
   const inv = st.saldos.filter((r) => r.grupo === 'Inversión');
   const rem = st.saldos.filter((r) => r.grupo === 'Cuenta remunerada');
-  const nombreInv = (inv.find((r) => r.entidad) || {}).entidad || 'Cartera';
+  const cc = cuentaCartera();
+  const nombreInv = (cc && cc.entidad) || (inv.find((r) => r.entidad && !esTrading212(r)) || {}).entidad || 'Cartera';
   const nombreRem = (rem.find((r) => r.entidad) || {}).entidad || 'Cuenta remunerada';
   const porInvertir = sum(inv.filter((r) => /por invertir/i.test(r.cuenta)), (r) => r.saldo);
   const ahorro = sum(rem, (r) => r.saldo);
@@ -1105,6 +1106,9 @@ function vistaInversion() {
   out.push(h('section', {class: 'card'},
     h('div', {class: 'card-cab'}, h('h2', null, 'Precios'), h('button', {class: 'btn-txt', type: 'button', onclick: () => actualizarPrecios(true)}, 'Actualizar')),
     h('p', {class: 'note'}, preciosEstado + ' Se buscan solos cada lunes.')));
+
+  // Trading 212
+  out.push(...seccionTrading212());
 
   // Cuenta remunerada
   out.push(h('h2', {class: 'seccion'}, avatarGrupo('Cuenta remunerada'), nombreRem));

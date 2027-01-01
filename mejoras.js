@@ -1076,3 +1076,69 @@ function cuadrarConBanco(descuadres) {
   pintar();
   abrirHoja();
 }
+
+/* ───────── Trading 212 ───────── */
+
+const esTrading212 = (r) => /trading ?212|\bt212\b/i.test((r.cuenta || '') + ' ' + (r.entidad || ''));
+const cuentaT212 = () => state.saldos.find(esTrading212) || null;
+
+function seccionTrading212() {
+  const c = cuentaT212();
+  const cab = h('h2', {class: 'seccion'}, h('span', {class: 'avatar sm avatar-emoji', style: '--c:#38bdf8'}, h('span', {class: 'emoji', 'aria-hidden': 'true'}, '📈')), 'Trading 212');
+  if (!c) {
+    return [cab, h('section', {class: 'card'},
+      h('p', {class: 'note'}, 'Lleva aquí lo que tienes en Trading 212 (acciones, ETF o efectivo): se suma a tu patrimonio y ves lo que ganas.'),
+      h('button', {class: 'btn pri ancho', type: 'button', onclick: () => editarT212(true)}, 'Añadir Trading 212'))];
+  }
+  const t = state.config.t212 || {};
+  const aportado = Number(t.aportado) || 0;
+  const gan = c.saldo - aportado;
+  return [cab, h('section', {class: 'card'},
+    h('span', {class: 'heroe-lbl'}, 'Valor'),
+    h('span', {class: 'num-m'}, eur2.format(c.saldo)),
+    aportado > 0 ? h('div', {class: 'kpis dentro'},
+      h('div', {class: 'kpi'}, h('span', {class: 'kpi-lbl'}, 'Aportado'), h('span', {class: 'kpi-num'}, eur2.format(aportado))),
+      h('div', {class: 'kpi'}, h('span', {class: 'kpi-lbl'}, 'Ganancia'), h('span', {class: 'kpi-num ' + (gan >= 0 ? 'ok' : 'bad')}, (gan >= 0 ? '+' : '−') + eur2.format(Math.abs(gan)))),
+      h('div', {class: 'kpi'}, h('span', {class: 'kpi-lbl'}, 'Rentab.'), h('span', {class: 'kpi-num ' + (gan >= 0 ? 'ok' : 'bad')}, (gan >= 0 ? '+' : '−') + pct1.format(Math.abs(gan / aportado))))) : null,
+    t.posiciones ? h('p', {class: 'note'}, 'En: ' + t.posiciones) : null,
+    h('p', {class: 'note'}, c.actualizado ? 'Actualizado el ' + fechaCorta(String(c.actualizado).slice(0, 10)) + '. ' : '', 'Copia el valor de la app de Trading 212 cuando quieras; se suma a tu patrimonio.'),
+    h('div', {class: 'btns'}, h('button', {class: 'btn', type: 'button', onclick: () => editarT212(false)}, 'Actualizar')))];
+}
+
+function editarT212(nueva) {
+  const dlg = document.getElementById('dialogo');
+  const form = document.getElementById('dialogo-form');
+  dlg.onclose = null;
+  const c = cuentaT212();
+  const t = state.config.t212 || {};
+  const valor = h('input', {type: 'number', name: 'valor', step: '0.01', min: '0', inputmode: 'decimal', required: true, value: c ? String(c.saldo) : '', placeholder: 'Ej. 44,50'});
+  const aport = h('input', {type: 'number', name: 'aportado', step: '0.01', min: '0', inputmode: 'decimal', value: t.aportado ? String(t.aportado) : '', placeholder: 'Opcional'});
+  const pos = h('input', {type: 'text', name: 'posiciones', value: t.posiciones || '', placeholder: 'Ej. VWCE, efectivo', autocomplete: 'off'});
+  form.replaceChildren(
+    h('div', {class: 'asa', 'aria-hidden': 'true'}),
+    h('div', {class: 'hoja-cab'},
+      h('button', {class: 'btn-txt', type: 'button', onclick: () => dlg.close()}, 'Cancelar'),
+      h('h3', null, 'Trading 212'),
+      h('button', {class: 'btn-txt fuerte', type: 'submit'}, 'Guardar')),
+    h('label', {class: 'f'}, 'Valor total ahora (€)', valor),
+    h('label', {class: 'f'}, 'Lo que has metido en total (€)', aport),
+    h('label', {class: 'f'}, 'En qué lo tienes (opcional)', pos),
+    h('p', {class: 'note'}, 'En la app de Trading 212 verás el valor total de tu cuenta. Con lo que has metido, PatriApp calcula lo que ganas o pierdes.'),
+    !nueva && c ? h('button', {class: 'btn dan ancho', type: 'button', onclick: () => {
+      state.saldos = state.saldos.filter((r) => r !== c); delete state.config.t212; save(); dlg.close(); render(); toast('Trading 212 quitado');
+    }}, 'Quitar Trading 212') : null);
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    if (!form.reportValidity()) return;
+    const v = coerce({t: 'money'}, valor.value);
+    let cuenta = cuentaT212();
+    if (!cuenta) { cuenta = {id: newId(), cuenta: 'Trading 212', entidad: 'Trading 212', grupo: 'Inversión', saldo: 0}; state.saldos.push(cuenta); }
+    cuenta.saldo = v;
+    cuenta.actualizado = new Date().toISOString();
+    state.config.t212 = {aportado: coerce({t: 'money'}, aport.value) || 0, posiciones: pos.value.trim()};
+    fotoSaldos(hoy());
+    save(); dlg.close(); render();
+    toast('Trading 212 guardado');
+  };
+  abrirHoja();
+}
